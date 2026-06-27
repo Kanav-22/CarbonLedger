@@ -1,0 +1,20 @@
+{
+  "name": "carbonledger",
+  "version": "1.0.0",
+  "description": "A role-based Ethereum dApp for transparent carbon-credit issuance with an immutable verification and audit trail.",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "gas": "REPORT_GAS=true hardhat test",
+    "node": "hardhat node"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.17",
+    "hardhat-gas-reporter": "^2.2.2"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.1.0"
+  }
+}
