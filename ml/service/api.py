@@ -1,11 +1,15 @@
-"""FastAPI wrapper around the verification pipeline.
+"""FastAPI verification service — drives the real two-transformer pipeline for the dApp.
 
-POST /verify  -> runs modality B + A + reconciliation, returns the packed on-chain report tuple,
-                 model/input commitments, and the markdown. The relayer calls this.
+Endpoints:
+  GET  /health      -> liveness
+  GET  /model_hash  -> the model-weights commitment the regulator must allow-list on-chain
+  POST /submit      -> store a project's PDD/polygon + provider choice (dApp calls this before
+                       registering on-chain), keyed by the input-bundle hash
+  POST /verify      -> resolve a project's stored inputs by input_data_hash, run modality B + A +
+                       reconciliation, return the packed on-chain report + commitments (relayer calls this)
 
 Run: uvicorn ml.service.api:app --port 8000
-(Requires fastapi + uvicorn; see ml/requirements.txt. The pipeline core itself has no web deps
- and is unit-tested directly in ml/tests/test_pipeline.py.)
+(The pipeline core has no web deps and is unit-tested directly; FastAPI is only the transport.)
 """
 
 from __future__ import annotations
@@ -13,27 +17,32 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 try:
-    from fastapi import FastAPI
+    from fastapi import FastAPI, HTTPException
     from pydantic import BaseModel
 except Exception:  # pragma: no cover - web deps optional for the core
     FastAPI = None  # type: ignore
     BaseModel = object  # type: ignore
 
-from ml.service.pipeline import run_verification
+from ml.common.hashing import model_weights_hash
+from ml.service.pipeline import run_verification, MODEL_PATHS
+from ml.service import store
 
 
 if FastAPI is not None:
 
-    class VerifyRequest(BaseModel):
-        project_id: int
+    class SubmitRequest(BaseModel):
         pdd_hash: str
         polygon_hash: str
         polygon_geojson: Dict[str, Any]
-        claim_source: Dict[str, Any]
+        claim_source: Any  # PDD text (ollama) or a claim dict (mock)
         observations: Optional[Dict[str, Any]] = None
-        provider_a: str = "mock"
-        provider_b: str = "mock"
+        provider_a: str = "gee"
+        provider_b: str = "ollama"
         report_cid: str = "ipfs://pending"
+
+    class VerifyRequest(BaseModel):
+        project_id: int
+        input_data_hash: str
 
     app = FastAPI(title="Carbon Ledger Verification Service")
 
@@ -41,18 +50,41 @@ if FastAPI is not None:
     def health() -> Dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/model_hash")
+    def model_hash() -> Dict[str, str]:
+        return {"modelWeightsHash": model_weights_hash(MODEL_PATHS)}
+
+    @app.post("/submit")
+    def submit(req: SubmitRequest) -> Dict[str, str]:
+        key = store.put(
+            req.pdd_hash,
+            req.polygon_hash,
+            {
+                "polygon_geojson": req.polygon_geojson,
+                "claim_source": req.claim_source,
+                "observations": req.observations,
+                "provider_a": req.provider_a,
+                "provider_b": req.provider_b,
+                "report_cid": req.report_cid,
+            },
+        )
+        return {"input_bundle_hash": key}
+
     @app.post("/verify")
     def verify(req: VerifyRequest) -> Dict[str, Any]:
+        rec = store.get(req.input_data_hash)
+        if rec is None:
+            raise HTTPException(status_code=404, detail="No submitted inputs for that input_data_hash")
         result = run_verification(
             project_id=req.project_id,
-            pdd_hash=req.pdd_hash,
-            polygon_hash=req.polygon_hash,
-            polygon_geojson=req.polygon_geojson,
-            claim_source=req.claim_source,
-            observations=req.observations,
-            provider_a=req.provider_a,
-            provider_b=req.provider_b,
-            report_cid=req.report_cid,
+            pdd_hash=rec["pdd_hash"],
+            polygon_hash=rec["polygon_hash"],
+            polygon_geojson=rec["polygon_geojson"],
+            claim_source=rec["claim_source"],
+            observations=rec.get("observations"),
+            provider_a=rec.get("provider_a", "gee"),
+            provider_b=rec.get("provider_b", "ollama"),
+            report_cid=rec.get("report_cid", "ipfs://pending"),
         )
         return {
             "project_id": result.project_id,

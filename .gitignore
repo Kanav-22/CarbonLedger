@@ -24,6 +24,7 @@ ml/**/__pycache__/
 ml/**/*.pyc
 ml/.venv/
 ml/venv/
+ml/service/_store.json
 *.egg-info/
 ml/modality_a_vision/models/*.bin
 ml/modality_a_vision/models/*.pt

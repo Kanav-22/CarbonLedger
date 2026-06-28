@@ -68,21 +68,12 @@ async function handleRequest(
     return;
   }
 
-  // 3. Call the ML service. The service is told which evidence (by hash) and the staged inputs.
-  const proj = await project.getProject(projectId);
-  const body = {
-    project_id: Number(projectId),
-    pdd_hash: pddHash,
-    polygon_hash: polygonHash,
-    polygon_geojson: JSON.parse(process.env.DEMO_POLYGON || "{}"),
-    claim_source: JSON.parse(process.env.DEMO_CLAIM || "{}"),
-    observations: process.env.DEMO_OBS ? JSON.parse(process.env.DEMO_OBS) : null,
-    report_cid: `ipfs://report/${proj.registryRef}`,
-  };
+  // 3. Call the ML service, which resolves the project's submitted PDD/polygon by this hash and
+  //    runs the real two-transformer pipeline.
   const res = await fetch(`${cfg.serviceUrl}/verify`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ project_id: Number(projectId), input_data_hash: recomputed }),
   });
   if (!res.ok) {
     console.error(`[${requestId}] service error ${res.status}`);

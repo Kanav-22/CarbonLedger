@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useWriteContract } from "wagmi";
 import { CONTRACTS, ROLE_IDS, GRADE_LABELS } from "../lib/contracts";
+import { getModelHash } from "../lib/service";
 
 export function Regulator() {
   const { writeContract, isPending } = useWriteContract();
@@ -40,8 +41,22 @@ export function Regulator() {
 
       <div className="card">
         <h3>Commit an allowed model</h3>
-        <p className="muted">Allowlist the exact model-weights hash before the oracle can use it.</p>
+        <p className="muted">
+          Allow-list the exact model-weights hash before the oracle can accept its verdicts. Click
+          "Fetch from service" to pull the live pipeline's current commitment, then allow it.
+        </p>
         <label>Model hash <input value={modelHash} onChange={(e) => setModelHash(e.target.value)} placeholder="0x…" /></label>
+        <button
+          onClick={async () => {
+            try {
+              setModelHash(await getModelHash());
+            } catch (e: any) {
+              alert(`Could not reach ML service: ${e?.message || e}`);
+            }
+          }}
+        >
+          Fetch from service
+        </button>
         <button
           disabled={isPending || !modelHash}
           onClick={() =>
