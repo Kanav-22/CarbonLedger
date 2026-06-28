@@ -58,6 +58,9 @@ if FastAPI is not None:
         pdf_base64: str
         registry_ref: Optional[str] = None
         polygon_geojson: Optional[Dict[str, Any]] = None
+        latitude: Optional[float] = None
+        longitude: Optional[float] = None
+        area_ha: Optional[float] = None
         provider_a: str = "gee"
         provider_b: str = "ollama"
 
@@ -130,11 +133,18 @@ if FastAPI is not None:
             data = base64.b64decode(req.pdf_base64)
         except Exception:
             raise HTTPException(status_code=400, detail="pdf_base64 is not valid base64")
+        centroid = (
+            (req.latitude, req.longitude)
+            if req.latitude is not None and req.longitude is not None
+            else None
+        )
         try:
             return ingest_pdf(
                 data,
                 registry_ref=req.registry_ref,
                 user_polygon=req.polygon_geojson,
+                user_centroid=centroid,
+                user_area_ha=req.area_ha,
                 provider_a=req.provider_a,
                 provider_b=req.provider_b,
             )

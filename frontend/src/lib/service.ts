@@ -59,7 +59,15 @@ export interface IngestResult {
 
 export async function ingestPdf(
   pdfBase64: string,
-  opts: { registry_ref?: string; polygon_geojson?: unknown; provider_a: string; provider_b: string }
+  opts: {
+    registry_ref?: string;
+    polygon_geojson?: unknown;
+    latitude?: number;
+    longitude?: number;
+    area_ha?: number;
+    provider_a: string;
+    provider_b: string;
+  }
 ): Promise<IngestResult> {
   const r = await fetch(`${BASE}/ingest_pdf`, {
     method: "POST",

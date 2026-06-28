@@ -31,6 +31,8 @@ def ingest_pdf(
     pdf_bytes: bytes,
     registry_ref: Optional[str] = None,
     user_polygon: Optional[Dict[str, Any]] = None,
+    user_centroid: Optional[tuple] = None,
+    user_area_ha: Optional[float] = None,
     provider_a: str = "gee",
     provider_b: str = "ollama",
 ) -> Dict[str, Any]:
@@ -44,7 +46,9 @@ def ingest_pdf(
         registry_ref,
         claims.location_centroid,
         claims.area_ha,
-        user_polygon,
+        user_polygon=user_polygon,
+        user_centroid=user_centroid,
+        user_area_ha=user_area_ha,
     )
     polygon = boundary["polygon_geojson"]
 

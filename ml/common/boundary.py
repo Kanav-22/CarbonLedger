@@ -54,8 +54,13 @@ def resolve_boundary(
     centroid: Optional[Tuple[float, float]],
     area_ha: Optional[float],
     user_polygon: Optional[Dict[str, Any]] = None,
+    user_centroid: Optional[Tuple[float, float]] = None,
+    user_area_ha: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """Return {polygon_geojson, source, trust, note}."""
+    """Return {polygon_geojson, source, trust, note}.
+
+    Priority: registry > coordinates in the PDD > user-supplied coordinates > user polygon.
+    """
     poly = _registry_boundary(registry_ref)
     if poly is not None:
         return {
@@ -77,6 +82,20 @@ def resolve_boundary(
             ),
         }
 
+    # User-supplied coordinates + area (the area may come from the PDD if the user didn't give one).
+    eff_area = user_area_ha or area_ha
+    if user_centroid is not None and eff_area:
+        lat, lon = user_centroid
+        return {
+            "polygon_geojson": box_from_centroid(lat, lon, eff_area),
+            "source": "user_coordinates",
+            "trust": "developer-supplied",
+            "note": (
+                f"Approximate boundary (~{eff_area:,.0f} ha box) from submitter-supplied coordinates "
+                f"({lat:.4f}, {lon:.4f})."
+            ),
+        }
+
     if user_polygon is not None:
         return {
             "polygon_geojson": user_polygon,
@@ -86,6 +105,6 @@ def resolve_boundary(
         }
 
     raise NoBoundary(
-        "No boundary available: project not in the boundary DB, no coordinates found in the PDD, "
-        "and no polygon supplied."
+        "No boundary available: project not in the boundary DB, no coordinates in the PDD, and no "
+        "coordinates or polygon supplied. Enter the project's latitude/longitude (and area)."
     )

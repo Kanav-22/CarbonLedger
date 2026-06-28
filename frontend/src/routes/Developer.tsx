@@ -15,6 +15,9 @@ export function Developer() {
   const [providerB, setProviderB] = useState("ollama");
   const [registryRef, setRegistryRef] = useState("VCS-844");
   const [polygonText, setPolygonText] = useState("");
+  const [lat, setLat] = useState("");
+  const [lon, setLon] = useState("");
+  const [areaHa, setAreaHa] = useState("");
   const [info, setInfo] = useState<{ trust?: string; source?: string; note?: string; claims?: any } | null>(null);
   const [status, setStatus] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -84,7 +87,14 @@ export function Developer() {
       });
       log("Sending to the AI service: parsing PDF, extracting claims, resolving boundary…");
       const polygon = polygonText.trim() ? JSON.parse(polygonText) : undefined;
-      const ing = await ingestPdf(b64, { polygon_geojson: polygon, provider_a: providerA, provider_b: providerB });
+      const ing = await ingestPdf(b64, {
+        polygon_geojson: polygon,
+        latitude: lat.trim() ? Number(lat) : undefined,
+        longitude: lon.trim() ? Number(lon) : undefined,
+        area_ha: areaHa.trim() ? Number(areaHa) : undefined,
+        provider_a: providerA,
+        provider_b: providerB,
+      });
       setInfo({ source: ing.boundary_source, trust: ing.trust, note: ing.note, claims: ing.claims });
       log(`Extracted ${ing.registry_ref}; boundary source: ${ing.boundary_source} (${ing.trust}).`);
       await runOnChain({
@@ -132,13 +142,19 @@ export function Developer() {
         <h3>B. Upload any PDD (PDF)</h3>
         <p className="muted">
           Bring a real Project Design Document. The service parses it, extracts the claims, and
-          resolves a boundary — from the registry if the project is known, else from coordinates in
-          the PDD, else from a polygon you paste below. The boundary's trust level is shown.
+          resolves a boundary. If the PDD has no coordinates, just enter the project's
+          <strong> latitude, longitude and area</strong> below and the app builds the boundary for you.
         </p>
-        <label>
-          Optional boundary (GeoJSON Polygon) — used only if the PDD has no coordinates
+        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          <label>Latitude <input style={{ minWidth: 120 }} value={lat} onChange={(e) => setLat(e.target.value)} placeholder="-8.9" /></label>
+          <label>Longitude <input style={{ minWidth: 120 }} value={lon} onChange={(e) => setLon(e.target.value)} placeholder="-67.3" /></label>
+          <label>Area (ha) <input style={{ minWidth: 120 }} value={areaHa} onChange={(e) => setAreaHa(e.target.value)} placeholder="from PDD if blank" /></label>
+        </div>
+        <details>
+          <summary className="muted">Advanced: paste exact boundary (GeoJSON)</summary>
           <textarea rows={2} style={{ width: "100%" }} value={polygonText} onChange={(e) => setPolygonText(e.target.value)} placeholder='{"type":"Polygon","coordinates":[[...]]}' />
-        </label>
+        </details>
+        <p className="muted">Then choose the PDF:</p>
         <input
           type="file"
           accept="application/pdf"
