@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useWriteContract, usePublicClient } from "wagmi";
+import { useWriteContract, usePublicClient, useSwitchChain, useAccount } from "wagmi";
 import { CONTRACTS, CHAIN_ID } from "../lib/contracts";
 import { resolveProject, ingestPdf, serviceHealthy } from "../lib/service";
 
@@ -9,6 +9,8 @@ type Hashes = { registryRef: string; pddHash: `0x${string}`; polygonHash: `0x${s
 
 export function Developer() {
   const { writeContractAsync } = useWriteContract();
+  const { switchChainAsync } = useSwitchChain();
+  const { chainId: walletChainId } = useAccount();
   // Always target the local Hardhat chain for reads/receipts, regardless of the wallet's network.
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
 
@@ -32,6 +34,18 @@ export function Developer() {
   const log = (s: string) => setStatus((p) => [...p, s]);
 
   async function runOnChain(h: Hashes) {
+    // Make sure the wallet is actually on the Hardhat chain before signing.
+    if (walletChainId !== CHAIN_ID) {
+      log(`Switching wallet to Hardhat Local (chain ${CHAIN_ID})…`);
+      try {
+        await switchChainAsync({ chainId: CHAIN_ID });
+      } catch (e: any) {
+        throw new Error(
+          `Please switch MetaMask to the Hardhat Local network (chain ${CHAIN_ID}). ${e?.shortMessage || ""}`
+        );
+      }
+    }
+
     const nextId = (await publicClient!.readContract({
       ...CONTRACTS.ProjectRegistry,
       functionName: "nextProjectId",
