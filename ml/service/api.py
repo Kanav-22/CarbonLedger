@@ -18,6 +18,7 @@ from typing import Any, Dict, Optional
 
 try:
     from fastapi import FastAPI, HTTPException
+    from fastapi.middleware.cors import CORSMiddleware
     from pydantic import BaseModel
 except Exception:  # pragma: no cover - web deps optional for the core
     FastAPI = None  # type: ignore
@@ -65,6 +66,14 @@ if FastAPI is not None:
         provider_b: str = "ollama"
 
     app = FastAPI(title="Carbon Ledger Verification Service")
+
+    # Allow the local dApp (Vite dev server / any localhost origin) to call the service.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @app.get("/health")
     def health() -> Dict[str, str]:

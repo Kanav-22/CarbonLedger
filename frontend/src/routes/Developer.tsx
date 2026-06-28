@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useWriteContract, usePublicClient } from "wagmi";
 import { CONTRACTS } from "../lib/contracts";
-import { resolveProject, ingestPdf } from "../lib/service";
+import { resolveProject, ingestPdf, serviceHealthy } from "../lib/service";
 
 const EvidenceType = { PDD: 0, Polygon: 1 };
 
@@ -21,6 +21,11 @@ export function Developer() {
   const [info, setInfo] = useState<{ trust?: string; source?: string; note?: string; claims?: any } | null>(null);
   const [status, setStatus] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [svcUp, setSvcUp] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    serviceHealthy().then(setSvcUp);
+  }, []);
 
   const log = (s: string) => setStatus((p) => [...p, s]);
 
@@ -111,6 +116,16 @@ export function Developer() {
   return (
     <section>
       <h2>Project developer</h2>
+
+      {svcUp === false && (
+        <div className="card" style={{ borderColor: "#c0392b" }}>
+          <strong style={{ color: "#fc8d59" }}>AI service not reachable</strong>
+          <p className="muted">
+            Start it with <code>uvicorn ml.service.api:app --port 8000</code> (or run
+            <code> start.ps1</code>). PDF upload and registry verification need it.
+          </p>
+        </div>
+      )}
 
       <div className="card">
         <h3>Providers</h3>

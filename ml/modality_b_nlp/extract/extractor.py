@@ -148,25 +148,45 @@ def _normalize(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def find_coordinates(text: str):
-    """Best-effort scan for a (lat, lon) in decimal-with-hemisphere form, e.g. '1.23 S, 103.4 E'."""
+    """Best-effort scan for a (lat, lon) in real coordinate notations.
+
+    Deliberately strict: requires a degree symbol or explicit lat/long labels, so it never mistakes
+    section numbers like '1.1 Summary' or addresses like '8º andar' for coordinates.
+    """
     import re
 
-    m = re.search(
-        r"([0-9]{1,2}(?:\.[0-9]+)?)\s*[°ºo]?\s*([NS])[ ,;]+([0-9]{1,3}(?:\.[0-9]+)?)\s*[°ºo]?\s*([EW])",
+    # 1) Degree-minute-second, e.g. 8°54'00"S ... 67°18'30"W
+    dms = re.search(
+        r"(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′]\s*([\d.]*)\s*[\"″]?\s*([NS])"
+        r".{0,20}?(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′]\s*([\d.]*)\s*[\"″]?\s*([EW])",
         text,
     )
-    if not m:
-        m = re.search(
-            r"lat[a-z]*[:\s]+(-?[0-9]{1,2}\.[0-9]+).{0,20}?long?[a-z]*[:\s]+(-?[0-9]{1,3}\.[0-9]+)",
-            text,
-            re.I,
-        )
-        if m:
-            return (float(m.group(1)), float(m.group(2)))
-        return None
-    lat = float(m.group(1)) * (-1 if m.group(2).upper() == "S" else 1)
-    lon = float(m.group(3)) * (-1 if m.group(4).upper() == "W" else 1)
-    return (lat, lon)
+    if dms:
+        lat = (int(dms.group(1)) + int(dms.group(2)) / 60 + float(dms.group(3) or 0) / 3600)
+        lon = (int(dms.group(5)) + int(dms.group(6)) / 60 + float(dms.group(7) or 0) / 3600)
+        lat *= -1 if dms.group(4).upper() == "S" else 1
+        lon *= -1 if dms.group(8).upper() == "W" else 1
+        return (lat, lon)
+
+    # 2) Decimal WITH a degree symbol, e.g. 8.90°S 67.30°W
+    dec = re.search(
+        r"(\d{1,3}\.\d+)\s*[°º]\s*([NS]).{0,20}?(\d{1,3}\.\d+)\s*[°º]\s*([EW])", text
+    )
+    if dec:
+        lat = float(dec.group(1)) * (-1 if dec.group(2).upper() == "S" else 1)
+        lon = float(dec.group(3)) * (-1 if dec.group(4).upper() == "W" else 1)
+        return (lat, lon)
+
+    # 3) Explicitly labelled decimal, e.g. "Latitude: -8.90  Longitude: -67.30"
+    lab = re.search(
+        r"lat(?:itude)?\s*[:=]\s*(-?\d{1,2}\.\d+).{0,25}?long?(?:itude)?\s*[:=]\s*(-?\d{1,3}\.\d+)",
+        text,
+        re.I,
+    )
+    if lab:
+        return (float(lab.group(1)), float(lab.group(2)))
+
+    return None
 
 
 def _focus(text: str, max_chars: int = 14000) -> str:

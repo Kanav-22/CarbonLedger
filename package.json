@@ -10,7 +10,8 @@
     "coverage": "hardhat coverage",
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy/deploy.ts --network localhost",
-    "seed:local": "hardhat run scripts/seed/seed.ts --network localhost"
+    "seed:local": "hardhat run scripts/seed/seed.ts --network localhost",
+    "setup:live": "hardhat run scripts/deploy/setupLive.ts --network localhost"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
