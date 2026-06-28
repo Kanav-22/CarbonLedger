@@ -23,7 +23,8 @@ except Exception:  # pragma: no cover - web deps optional for the core
     FastAPI = None  # type: ignore
     BaseModel = object  # type: ignore
 
-from ml.common.hashing import model_weights_hash
+from ml.common.hashing import model_weights_hash, input_bundle_hash
+from ml.common.registry import resolve_project, list_projects, ProjectNotFound
 from ml.service.pipeline import run_verification, MODEL_PATHS
 from ml.service import store
 
@@ -44,11 +45,51 @@ if FastAPI is not None:
         project_id: int
         input_data_hash: str
 
+    class ResolveRequest(BaseModel):
+        registry_ref: str
+        provider_a: str = "gee"
+        provider_b: str = "ollama"
+
     app = FastAPI(title="Carbon Ledger Verification Service")
 
     @app.get("/health")
     def health() -> Dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/projects")
+    def projects() -> Dict[str, Any]:
+        return {"registry_refs": list_projects()}
+
+    @app.post("/resolve")
+    def resolve(req: ResolveRequest) -> Dict[str, Any]:
+        """Authoritative resolution: fetch the official PDD + boundary for a registry id, store them
+        for verification, and return the content hashes the dApp anchors on-chain. The developer
+        cannot alter these — this is what closes the self-inspection gap."""
+        try:
+            rec = resolve_project(req.registry_ref)
+        except ProjectNotFound:
+            raise HTTPException(status_code=404, detail=f"Unknown registry ref {req.registry_ref}")
+
+        store.put(
+            rec["pdd_hash"],
+            rec["polygon_hash"],
+            {
+                "polygon_geojson": rec["polygon_geojson"],
+                "claim_source": rec["pdd_text"],
+                "observations": None,
+                "provider_a": req.provider_a,
+                "provider_b": req.provider_b,
+                "report_cid": f"ipfs://report/{req.registry_ref}",
+            },
+        )
+        return {
+            "registry_ref": rec["registry_ref"],
+            "pdd_hash": rec["pdd_hash"],
+            "polygon_hash": rec["polygon_hash"],
+            "input_bundle_hash": input_bundle_hash(rec["pdd_hash"], rec["polygon_hash"]),
+            "pdd_text": rec["pdd_text"],
+            "polygon_geojson": rec["polygon_geojson"],
+        }
 
     @app.get("/model_hash")
     def model_hash() -> Dict[str, str]:

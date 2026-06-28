@@ -1,100 +1,70 @@
 import { useState } from "react";
 import { useWriteContract, usePublicClient } from "wagmi";
-import { keccak256, toBytes, sha256, concat } from "viem";
 import { CONTRACTS } from "../lib/contracts";
-import { submitInputs } from "../lib/service";
+import { resolveProject, ResolveResult } from "../lib/service";
 
 const EvidenceType = { PDD: 0, Polygon: 1 };
-
-const DEFAULT_PDD = `VERIFIED CARBON STANDARD — PROJECT DESCRIPTION
-Project Title: GreenAcres Rainforest Conservation Project
-Registry Reference: VCS-844
-Project Area: 5,000 hectares of tropical rainforest in Borneo, Indonesia.
-Project Type: REDD+ (Avoided Unplanned Deforestation), methodology VM0015.
-Crediting Period: begins in 2019 and runs for 30 years.
-Baseline Scenario: in the absence of the project the area would be deforested at a baseline rate
-of approximately 4% per year.
-Estimated Emission Reductions: the project is estimated to avoid 1,000,000 tCO2e over the crediting
-period (about 33,000 tCO2e per year).`;
-
-// Real intact-forest polygon in Central Kalimantan, Borneo (~5000 ha).
-const DEFAULT_POLYGON = JSON.stringify({
-  type: "Polygon",
-  coordinates: [[[112.0, -2.8], [112.0636, -2.8], [112.0636, -2.7364], [112.0, -2.7364], [112.0, -2.8]]],
-});
 
 export function Developer() {
   const { writeContractAsync } = useWriteContract();
   const publicClient = usePublicClient();
 
   const [registryRef, setRegistryRef] = useState("VCS-844");
-  const [pddText, setPddText] = useState(DEFAULT_PDD);
-  const [polygonText, setPolygonText] = useState(DEFAULT_POLYGON);
   const [providerA, setProviderA] = useState("gee");
   const [providerB, setProviderB] = useState("ollama");
+  const [resolved, setResolved] = useState<ResolveResult | null>(null);
   const [status, setStatus] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
-  function log(s: string) {
-    setStatus((prev) => [...prev, s]);
-  }
+  const log = (s: string) => setStatus((p) => [...p, s]);
 
   async function runLiveVerification() {
     setStatus([]);
+    setResolved(null);
     setBusy(true);
     try {
-      const pddHash = keccak256(toBytes(pddText));
-      const polygonHash = keccak256(toBytes(polygonText));
-      const bundleHash = sha256(concat([pddHash, polygonHash]));
-
-      log("1/5 Submitting PDD + polygon to the AI service…");
-      await submitInputs({
-        pdd_hash: pddHash,
-        polygon_hash: polygonHash,
-        polygon_geojson: JSON.parse(polygonText),
-        claim_source: pddText, // ollama reads the text; for mock-B pass a claim dict instead
-        provider_a: providerA,
-        provider_b: providerB,
-        report_cid: `ipfs://report/${registryRef}`,
-      });
+      log(`1/5 Fetching the OFFICIAL document + boundary for ${registryRef} from the registry…`);
+      const rec = await resolveProject(registryRef, providerA, providerB);
+      setResolved(rec);
+      log("   ✓ authoritative inputs resolved (developer cannot alter these)");
 
       const nextId = (await publicClient!.readContract({
         ...CONTRACTS.ProjectRegistry,
         functionName: "nextProjectId",
       })) as bigint;
-      const projectId = nextId; // registerProject assigns the current value
+      const projectId = nextId;
 
-      log(`2/5 Registering project (id ${projectId})…`);
+      log(`2/5 Registering project on-chain (id ${projectId})…`);
       let hash = await writeContractAsync({
         ...CONTRACTS.ProjectRegistry,
         functionName: "registerProject",
-        args: [registryRef, pddHash, polygonHash],
+        args: [registryRef, rec.pdd_hash, rec.polygon_hash],
       });
       await publicClient!.waitForTransactionReceipt({ hash });
 
-      log("3/5 Anchoring evidence (PDD + polygon)…");
+      log("3/5 Anchoring authoritative evidence (PDD + boundary)…");
       hash = await writeContractAsync({
         ...CONTRACTS.EvidenceRegistry,
         functionName: "addEvidence",
-        args: [projectId, EvidenceType.PDD, pddHash, "ipfs://pdd"],
+        args: [projectId, EvidenceType.PDD, rec.pdd_hash, "ipfs://pdd"],
       });
       await publicClient!.waitForTransactionReceipt({ hash });
       hash = await writeContractAsync({
         ...CONTRACTS.EvidenceRegistry,
         functionName: "addEvidence",
-        args: [projectId, EvidenceType.Polygon, polygonHash, "ipfs://polygon"],
+        args: [projectId, EvidenceType.Polygon, rec.polygon_hash, "ipfs://polygon"],
       });
       await publicClient!.waitForTransactionReceipt({ hash });
 
-      log("4/5 Requesting verification (relayer will run the AI pipeline)…");
+      log("4/5 Requesting verification (relayer runs the real AI pipeline)…");
       hash = await writeContractAsync({
         ...CONTRACTS.VerificationOracle,
         functionName: "requestVerification",
-        args: [projectId, bundleHash],
+        args: [projectId, rec.input_bundle_hash],
       });
       await publicClient!.waitForTransactionReceipt({ hash });
 
-      log(`5/5 Done. The relayer is verifying — open the Explorer at Project ID ${projectId} in a few seconds.`);
+      log(`5/5 Done. Open the Explorer at Project ID ${projectId} in a few seconds for the verdict.`);
     } catch (e: any) {
       log(`Error: ${e?.shortMessage || e?.message || String(e)}`);
     } finally {
@@ -104,24 +74,16 @@ export function Developer() {
 
   return (
     <section>
-      <h2>Project developer — live AI verification</h2>
+      <h2>Project developer — verify by registry ID</h2>
       <p className="muted">
-        Submits the document + boundary to the AI service, registers the project on-chain, and
-        requests verification. The relayer then runs the real two-transformer pipeline (document
-        NLP + satellite) and writes the verdict on-chain. Requires the ML service + relayer running,
-        and the regulator to have allow-listed the current model.
+        You submit only the <strong>registry project ID</strong>. The system fetches the official
+        document and boundary from the registry itself and audits those against satellite reality —
+        you cannot choose what the satellite looks at. (Requires the ML service + relayer running and
+        the regulator to have allow-listed the current model.)
       </p>
 
       <div className="card">
-        <label>Registry ref <input value={registryRef} onChange={(e) => setRegistryRef(e.target.value)} /></label>
-        <label>
-          Project Design Document (text)
-          <textarea rows={10} style={{ width: "100%" }} value={pddText} onChange={(e) => setPddText(e.target.value)} />
-        </label>
-        <label>
-          Project boundary (GeoJSON Polygon)
-          <textarea rows={3} style={{ width: "100%" }} value={polygonText} onChange={(e) => setPolygonText(e.target.value)} />
-        </label>
+        <label>Registry project ID <input value={registryRef} onChange={(e) => setRegistryRef(e.target.value)} /></label>
         <div style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
           <label>
             Satellite (A){" "}
@@ -139,9 +101,25 @@ export function Developer() {
           </label>
         </div>
         <button disabled={busy} onClick={runLiveVerification}>
-          {busy ? "Running…" : "Submit & verify (live AI)"}
+          {busy ? "Running…" : "Verify project (live AI)"}
         </button>
       </div>
+
+      {resolved && (
+        <div className="card">
+          <h3>Authoritative inputs (read-only, from the registry)</h3>
+          <p className="muted">PDD hash: <code>{resolved.pdd_hash}</code></p>
+          <p className="muted">Boundary hash: <code>{resolved.polygon_hash}</code></p>
+          <details>
+            <summary>Official Project Design Document</summary>
+            <pre style={{ whiteSpace: "pre-wrap", fontSize: "0.8rem" }}>{resolved.pdd_text}</pre>
+          </details>
+          <details>
+            <summary>Official boundary (GeoJSON)</summary>
+            <pre style={{ fontSize: "0.8rem" }}>{JSON.stringify(resolved.polygon_geojson)}</pre>
+          </details>
+        </div>
+      )}
 
       {status.length > 0 && (
         <div className="card">

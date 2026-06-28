@@ -1,0 +1,21 @@
+{
+  "_note": "Authoritative project records — the official PDD text and boundary as held by the carbon registry / boundary database, NOT supplied by the project developer. In production this is fetched live from the Verra registry (registry.verra.org) for the PDD and the Nature Scientific Data boundary DB (s41597-025-04868-2) for the polygon, keyed by project id. Bundled here so the trust separation is enforced locally: the developer references an id; they cannot alter what the satellite sees or which document is audited.",
+  "VCS-844": {
+    "registry_ref": "VCS-844",
+    "project_type": "REDD+",
+    "boundary": {
+      "type": "Polygon",
+      "coordinates": [[[112.0, -2.8], [112.0636, -2.8], [112.0636, -2.7364], [112.0, -2.7364], [112.0, -2.8]]]
+    },
+    "pdd_text": "VERIFIED CARBON STANDARD - PROJECT DESCRIPTION\nProject Title: GreenAcres Rainforest Conservation Project\nRegistry Reference: VCS-844\nProject Area: 5,000 hectares of tropical rainforest in Borneo, Indonesia.\nProject Type: REDD+ (Avoided Unplanned Deforestation), methodology VM0015.\nCrediting Period: begins in 2019 and runs for 30 years.\nBaseline Scenario: in the absence of the project the area would be deforested at a baseline rate of approximately 4% per year.\nEstimated Emission Reductions: the project is estimated to avoid 1,000,000 tCO2e over the crediting period (about 33,000 tCO2e per year)."
+  },
+  "VCS-1201": {
+    "registry_ref": "VCS-1201",
+    "project_type": "REDD+",
+    "boundary": {
+      "type": "Polygon",
+      "coordinates": [[[114.0, 1.5], [114.0285, 1.5], [114.0285, 1.5285], [114.0, 1.5285], [114.0, 1.5]]]
+    },
+    "pdd_text": "VERIFIED CARBON STANDARD - PROJECT DESCRIPTION\nProject Title: Sungai Conservation Project\nRegistry Reference: VCS-1201\nProject Area: 1,000 hectares of tropical rainforest in Sarawak, Malaysia.\nProject Type: REDD+ (Avoided Unplanned Deforestation), methodology VM0015.\nCrediting Period: begins in 2019 and runs for 20 years.\nBaseline Scenario: the regional reference deforestation rate is approximately 1.1% per year.\nEstimated Emission Reductions: the project is estimated to avoid 23,000 tCO2e over the crediting period."
+  }
+}

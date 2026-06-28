@@ -22,6 +22,29 @@ export async function submitInputs(body: SubmitBody): Promise<string> {
   return (await r.json()).input_bundle_hash as string;
 }
 
+export interface ResolveResult {
+  registry_ref: string;
+  pdd_hash: `0x${string}`;
+  polygon_hash: `0x${string}`;
+  input_bundle_hash: `0x${string}`;
+  pdd_text: string;
+  polygon_geojson: unknown;
+}
+
+export async function resolveProject(
+  registry_ref: string,
+  provider_a: string,
+  provider_b: string
+): Promise<ResolveResult> {
+  const r = await fetch(`${BASE}/resolve`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ registry_ref, provider_a, provider_b }),
+  });
+  if (!r.ok) throw new Error(`service /resolve failed: ${r.status}`);
+  return (await r.json()) as ResolveResult;
+}
+
 export async function getModelHash(): Promise<string> {
   const r = await fetch(`${BASE}/model_hash`);
   if (!r.ok) throw new Error(`service /model_hash failed: ${r.status}`);
