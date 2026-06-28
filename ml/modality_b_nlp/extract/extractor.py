@@ -29,16 +29,20 @@ CLAIM_FIELDS = (
 )
 
 
+def _f(v: Any, default: float = 0.0) -> float:
+    return float(v) if v is not None else default
+
+
 def _from_dict(d: Dict[str, Any]) -> ClaimedFields:
     centroid = d.get("location_centroid")
     if isinstance(centroid, list):
         centroid = tuple(centroid)
     return ClaimedFields(
-        registry_ref=str(d["registry_ref"]),
-        project_type=str(d.get("project_type", "REDD+")),
-        area_ha=float(d["area_ha"]),
-        crediting_period_start=int(d["crediting_period_start"]),
-        total_claimed_credits=float(d["total_claimed_credits"]),
+        registry_ref=str(d.get("registry_ref") or "UNKNOWN"),
+        project_type=str(d.get("project_type") or "REDD+"),
+        area_ha=_f(d.get("area_ha")),
+        crediting_period_start=int(_f(d.get("crediting_period_start"))),
+        total_claimed_credits=_f(d.get("total_claimed_credits")),
         estimated_annual_er_tco2=(
             float(d["estimated_annual_er_tco2"]) if d.get("estimated_annual_er_tco2") is not None else None
         ),
@@ -71,18 +75,81 @@ def extract_claims(source: Any, provider: str = "mock") -> ClaimedFields:
     raise ValueError(f"Unknown provider: {provider}")
 
 
-def _extract_with_ollama(pdd_text: str, model: str = "qwen2.5") -> ClaimedFields:
+_NUM_RE = __import__("re").compile(r"-?\d[\d,]*\.?\d*")
+
+
+def _coerce_num(v: Any) -> Any:
+    """Pull a number out of values like '5,000 ha' or '4%/yr' (-> 0.04 handled by caller)."""
+    if v is None or isinstance(v, (int, float)):
+        return v
+    if isinstance(v, str):
+        m = _NUM_RE.search(v.replace(",", ""))
+        if not m:
+            return None
+        return float(m.group().replace(",", ""))
+    return v
+
+
+def _normalize(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Map a loosely-structured LLM JSON object onto the canonical claim schema."""
+    g = lambda *keys: next((raw[k] for k in keys if k in raw and raw[k] not in (None, "", "null")), None)
+
+    rate = _coerce_num(g("claimed_baseline_deforestation_rate", "baseline_deforestation_rate"))
+    if rate is not None and rate > 1:  # model returned a percent like 4 -> 0.04
+        rate = rate / 100.0
+
+    annual = _coerce_num(g("estimated_annual_er_tco2", "annual_er", "annual_emission_reductions"))
+    total = _coerce_num(g("total_claimed_credits", "total_credits", "estimated_total_er"))
+    years = _coerce_num(g("crediting_period_years", "crediting_period_length", "period_years"))
+    # Fallback: if total wasn't stated but annual + period length are, derive it.
+    if total is None and annual is not None and years:
+        total = annual * years
+    # Project-type can come back verbose ("REDD+ (Reduced ...)"); keep the leading token.
+    ptype = (g("project_type", "type") or "REDD+")
+    for tag in ("REDD+", "ARR", "IFM"):
+        if isinstance(ptype, str) and tag.lower() in ptype.lower():
+            ptype = tag
+            break
+
+    out: Dict[str, Any] = {
+        "registry_ref": g("registry_ref", "project_id", "vcs_id") or "UNKNOWN",
+        "project_type": ptype,
+        "area_ha": _coerce_num(g("area_ha", "project_area", "area")),
+        "crediting_period_start": _coerce_num(g("crediting_period_start", "start_year", "baseline_year")),
+        "total_claimed_credits": total,
+        "estimated_annual_er_tco2": annual,
+        "claimed_baseline_deforestation_rate": rate,
+        "location_centroid": g("location_centroid", "centroid"),
+    }
+    if out["crediting_period_start"] is not None:
+        out["crediting_period_start"] = int(out["crediting_period_start"])
+    return out
+
+
+def _extract_with_ollama(pdd_text: str, model: str = "qwen2.5:3b") -> ClaimedFields:
     """Local LLM extraction (free tier). Requires a running Ollama server + the model pulled.
 
-    Kept minimal; the prompt enforces a strict JSON schema and we validate via _from_dict.
+    The prompt enforces a strict JSON schema; we then normalize/validate the result so small
+    formatting variations from the model don't break extraction.
     """
     import ollama  # type: ignore  # noqa
 
-    schema_hint = ", ".join(CLAIM_FIELDS)
     prompt = (
-        "Extract these fields from the carbon project design document as strict JSON "
-        f"({schema_hint}). Use null when unknown. Rates are fractions per year.\n\n"
+        "You extract structured data from carbon-credit Project Design Documents.\n"
+        "Return ONLY a JSON object with exactly these keys:\n"
+        "  registry_ref (string, e.g. 'VCS-844'),\n"
+        "  project_type (one of 'REDD+','ARR','IFM'),\n"
+        "  area_ha (number, hectares),\n"
+        "  crediting_period_start (integer year),\n"
+        "  crediting_period_years (integer number of years the crediting period runs, or null),\n"
+        "  total_claimed_credits (number: the TOTAL tCO2e claimed over the whole crediting period; "
+        "look for phrases like 'totalling X tCO2e over the crediting period' or 'estimated total emission reductions'),\n"
+        "  estimated_annual_er_tco2 (number, average per year, or null),\n"
+        "  claimed_baseline_deforestation_rate (number as a fraction per year, e.g. 0.04 for 4%/yr, or null),\n"
+        "  location_centroid (null).\n"
+        "Use null when a value is not stated. Do not invent values.\n\n"
         f"DOCUMENT:\n{pdd_text}\n\nJSON:"
     )
-    resp = ollama.generate(model=model, prompt=prompt, format="json")
-    return _from_dict(json.loads(resp["response"]))
+    resp = ollama.generate(model=model, prompt=prompt, format="json", options={"temperature": 0})
+    raw = json.loads(resp["response"])
+    return _from_dict(_normalize(raw))

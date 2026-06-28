@@ -1,0 +1,33 @@
+VERIFIED CARBON STANDARD — PROJECT DESCRIPTION
+
+Project Title: GreenAcres Rainforest Conservation Project
+Registry Reference: VCS-844
+Project Proponent: GreenAcres Conservation Ltd.
+
+1. PROJECT LOCATION
+The project is located in the lowland tropical rainforest of Borneo, Indonesia. The project
+boundary encompasses a contiguous block of standing natural forest.
+
+2. PROJECT AREA
+The total project area is 5,000 hectares of tropical rainforest within the designated boundary.
+
+3. PROJECT TYPE AND METHODOLOGY
+This is a REDD+ (Reduced Emissions from Deforestation and forest Degradation) project applying
+methodology VM0015 (Avoided Unplanned Deforestation).
+
+4. CREDITING PERIOD
+The crediting period begins in 2019 and runs for 30 years.
+
+5. BASELINE SCENARIO
+In the absence of the project, the reference region indicates that the project area would be
+subject to deforestation at a baseline rate of approximately 4% per year, driven by agricultural
+expansion and logging pressure.
+
+6. ESTIMATED EMISSION REDUCTIONS
+Based on the baseline scenario and the carbon stocks of the protected forest, the project is
+estimated to avoid emissions totalling 1,000,000 tCO2e over the crediting period, with estimated
+average annual emission reductions of approximately 33,000 tCO2e per year.
+
+7. ADDITIONALITY
+The project activity is argued to be additional as conservation would not occur without carbon
+finance under the regional baseline.

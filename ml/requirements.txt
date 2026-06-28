@@ -1,12 +1,13 @@
 # Reconciliation core (Phase 5) — zero hard deps beyond the stdlib; tests use pytest.
 pytest>=8.0
 
-# --- Later phases (install when building modalities A/B + service) ---
-# Modality B (document NLP):
-#   pymupdf>=1.24        # PDF text extraction
-#   pdfplumber>=0.11
-#   ollama>=0.3          # local Qwen2.5 extraction (free tier)
-#   pydantic>=2.7        # service-boundary schema validation
+# Modality B (document NLP) — ACTIVE (real extractor via local Ollama/Qwen2.5):
+pymupdf>=1.24            # PDF text extraction
+ollama>=0.6             # local Qwen2.5 extraction (free tier). Also: `ollama pull qwen2.5:3b`
+#   pdfplumber>=0.11     # optional alternative parser
+#   pydantic>=2.7        # service-boundary schema validation (installed via fastapi)
+
+# --- Later phases ---
 # Modality A (satellite vision):
 #   earthengine-api>=1.0 # Google Earth Engine (Hansen, Sentinel-2, Dynamic World)
 #   torch>=2.3

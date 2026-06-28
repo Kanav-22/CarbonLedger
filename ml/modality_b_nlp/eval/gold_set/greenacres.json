@@ -1,0 +1,11 @@
+{
+  "pdd_file": "datasets/pdds/greenacres_pdd.txt",
+  "expected": {
+    "registry_ref": "VCS-844",
+    "project_type": "REDD+",
+    "area_ha": 5000,
+    "crediting_period_start": 2019,
+    "total_claimed_credits": 1000000,
+    "claimed_baseline_deforestation_rate": 0.04
+  }
+}
