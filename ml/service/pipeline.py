@@ -21,7 +21,7 @@ from ml.reconciliation.report import build_report, pack_for_chain, to_markdown
 # Files that define the committed models. With mock providers these are absent and the
 # commitment hashes their names (stable + reproducible). Real weights drop in here later.
 MODEL_PATHS = (
-    "ml/modality_a_vision/models/vision.safetensors",
+    "ml/modality_a_vision/models/eurosat_vit/model.safetensors",
     "ml/modality_b_nlp/models/extractor.json",
 )
 

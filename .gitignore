@@ -26,9 +26,8 @@ ml/.venv/
 ml/venv/
 ml/service/_store.json
 *.egg-info/
-ml/modality_a_vision/models/*.bin
-ml/modality_a_vision/models/*.pt
-ml/modality_a_vision/models/*.safetensors
+ml/modality_a_vision/models/**
+datasets/eurosat/
 
 # Datasets (large blobs — keep pointers only)
 datasets/**/*.tif

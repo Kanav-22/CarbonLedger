@@ -29,7 +29,34 @@ def observe(
         return _observe_mock(polygon_geojson, observations or {})
     if provider == "gee":
         return _observe_gee(polygon_geojson, baseline_year)
+    if provider == "vit":
+        return _observe_vit(polygon_geojson, baseline_year)
     raise ValueError(f"Unknown provider: {provider}")
+
+
+def _observe_vit(polygon_geojson: dict, baseline_year: int) -> ObservedMetrics:
+    """Like 'gee', but the *current* forest area comes from a Vision Transformer run on a real
+    Sentinel-2 tile (real pixels -> ViT), while Hansen still supplies the temporal change and the
+    regional reference rate. This is the genuine 'two transformers' modality A."""
+    from ml.modality_a_vision.data.fetch_tiles import fetch_rgb_tile
+    from ml.modality_a_vision.infer.vision_model import forest_fraction
+
+    base = _observe_gee(polygon_geojson, baseline_year)
+    tile = fetch_rgb_tile(polygon_geojson, year=HANSEN_LATEST_YEAR)
+    frac = forest_fraction(tile)
+    observed_forest_ha = frac * base.geometric_area_ha
+
+    return ObservedMetrics(
+        observed_forest_ha=observed_forest_ha,
+        geometric_area_ha=base.geometric_area_ha,
+        forest_at_baseline_ha=base.forest_at_baseline_ha,
+        deforestation_ha_since_baseline=base.deforestation_ha_since_baseline,
+        regional_reference_def_rate=base.regional_reference_def_rate,
+        biomass_tco2_low=observed_forest_ha * _tco2_per_ha(AGB_LOW_T_HA),
+        biomass_tco2_high=observed_forest_ha * _tco2_per_ha(AGB_HIGH_T_HA),
+        years_elapsed=base.years_elapsed,
+        cloud_fraction=base.cloud_fraction,
+    )
 
 
 def _observe_mock(polygon_geojson: dict, obs: Dict[str, Any]) -> ObservedMetrics:

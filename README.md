@@ -53,6 +53,9 @@ The pipeline runs offline with mock A/B providers, or with the **real models**:
 - `provider_b="ollama"` — local Qwen2.5 PDD extraction (`ollama pull qwen2.5:3b`).
 - `provider_a="gee"` — live Earth Engine (Hansen forest-change). Auth: `earthengine authenticate`
   then `earthengine set_project <id>` (or set `EE_PROJECT`).
+- `provider_a="vit"` — a Vision Transformer (DeiT-tiny fine-tuned on EuroSAT, 97% acc) run on real
+  Sentinel-2 tiles for the observed forest area, with Hansen for temporal change. Train it once:
+  `python -m ml.modality_a_vision.train.eurosat_vit`.
 
 Real end-to-end example (both models, no mocks) over an intact Borneo forest vs a PDD claiming a
 4%/yr baseline threat → **Grade Rejected**: area matches (~5000 ha) but threat overstated ~13× and
