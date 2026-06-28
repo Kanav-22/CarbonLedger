@@ -1,18 +1,27 @@
 {
   "name": "carbonledger",
   "version": "1.0.0",
-  "description": "A role-based Ethereum dApp for transparent carbon-credit issuance with an immutable verification and audit trail.",
+  "description": "Carbon Ledger — a physically-grounded carbon-credit claim-verification dApp: two-transformer (document NLP + satellite vision) reconciliation, on-chain interpretable discrepancy reports gating credit issuance, with full lifecycle tracking and reversal monitoring.",
   "license": "MIT",
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
     "gas": "REPORT_GAS=true hardhat test",
-    "node": "hardhat node"
+    "coverage": "hardhat coverage",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy/deploy.ts --network localhost",
+    "seed:local": "hardhat run scripts/seed/seed.ts --network localhost"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.10.0",
+    "dotenv": "^16.4.7",
     "hardhat": "^2.22.17",
-    "hardhat-gas-reporter": "^2.2.2"
+    "hardhat-gas-reporter": "^1.0.10",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.2"
   },
   "dependencies": {
     "@openzeppelin/contracts": "^5.1.0"

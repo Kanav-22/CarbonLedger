@@ -1,0 +1,47 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Hardhat
+artifacts/
+cache/
+typechain-types/
+coverage/
+coverage.json
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Build
+dist/
+build/
+
+# Python / ML
+ml/**/__pycache__/
+ml/**/*.pyc
+ml/.venv/
+ml/venv/
+*.egg-info/
+ml/modality_a_vision/models/*.bin
+ml/modality_a_vision/models/*.pt
+ml/modality_a_vision/models/*.safetensors
+
+# Datasets (large blobs — keep pointers only)
+datasets/**/*.tif
+datasets/**/*.tiff
+datasets/**/*.zip
+datasets/**/*.pdf
+datasets/gee_cache/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
