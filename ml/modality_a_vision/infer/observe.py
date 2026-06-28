@@ -78,6 +78,41 @@ def _observe_mock(polygon_geojson: dict, obs: Dict[str, Any]) -> ObservedMetrics
     )
 
 
+def snapshot_url(polygon_geojson: dict, year: int = 2024, project: str | None = None) -> str:
+    """Return a public PNG thumbnail URL of a recent Sentinel-2 true-colour composite over the
+    project area, with the boundary outlined in red. Used to show a satellite image in the report."""
+    import os
+    import ee
+
+    project = project or os.environ.get(_EE_PROJECT_ENV)
+    try:
+        ee.Initialize(project=project) if project else ee.Initialize()
+    except Exception:
+        ee.Initialize(project=project)
+
+    geom = ee.Geometry(
+        polygon_geojson if polygon_geojson.get("type") != "Feature" else polygon_geojson["geometry"]
+    )
+    s2 = (
+        ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED")
+        .filterBounds(geom)
+        .filterDate(f"{year - 1}-01-01", f"{year}-12-31")
+        .filter(ee.Filter.lt("CLOUDY_PIXEL_PERCENTAGE", 20))
+        .median()
+    )
+    rgb = s2.select(["B4", "B3", "B2"]).visualize(min=0, max=3000)
+    outline = (
+        ee.Image()
+        .byte()
+        .paint(ee.FeatureCollection([ee.Feature(geom)]), 1, 3)
+        .visualize(palette=["#ff3b30"])
+    )
+    blended = rgb.blend(outline)
+    return blended.getThumbURL(
+        {"region": geom.bounds().getInfo(), "dimensions": 640, "format": "png"}
+    )
+
+
 # --- Real Google Earth Engine provider ---------------------------------------------------------
 
 HANSEN_ASSET = "UMD/hansen/global_forest_change_2024_v1_12"

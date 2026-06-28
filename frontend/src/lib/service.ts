@@ -87,6 +87,16 @@ export async function getModelHash(): Promise<string> {
   return (await r.json()).modelWeightsHash as string;
 }
 
+export async function getSnapshot(registry_ref: string): Promise<string | null> {
+  try {
+    const r = await fetch(`${BASE}/snapshot?registry_ref=${encodeURIComponent(registry_ref)}`);
+    if (!r.ok) return null;
+    return (await r.json()).url as string;
+  } catch {
+    return null;
+  }
+}
+
 export async function serviceHealthy(): Promise<boolean> {
   try {
     const r = await fetch(`${BASE}/health`);

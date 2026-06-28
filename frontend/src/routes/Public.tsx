@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useReadContract } from "wagmi";
 import { CONTRACTS, STATUS_LABELS, CHAIN_ID } from "../lib/contracts";
 import { ReportView, OnChainReport } from "../components/ReportView";
+import { getSnapshot } from "../lib/service";
 
 export function Public() {
   const [projectId, setProjectId] = useState("1");
@@ -25,6 +26,15 @@ export function Public() {
 
   const p = project as any;
   const count = nextId ? Number(nextId) - 1 : 0;
+
+  const [snap, setSnap] = useState<string | null>(null);
+  const [snapLoading, setSnapLoading] = useState(false);
+  useEffect(() => {
+    setSnap(null);
+    if (!p?.registryRef) return;
+    setSnapLoading(true);
+    getSnapshot(p.registryRef).then((u) => { setSnap(u); setSnapLoading(false); });
+  }, [p?.registryRef]);
 
   return (
     <section>
@@ -55,11 +65,30 @@ export function Public() {
               <h3 style={{ margin: 0 }}>{p.registryRef}</h3>
               <span className="status-pill">{STATUS_LABELS[Number(p.status)]}</span>
             </div>
-            <dl className="kv" style={{ marginTop: "0.8rem" }}>
-              <dt>Developer</dt><dd><code>{p.developer}</code></dd>
-              <dt>PDD hash</dt><dd><code>{p.pddHash.slice(0, 26)}…</code></dd>
-              <dt>Boundary hash</dt><dd><code>{p.polygonHash.slice(0, 26)}…</code></dd>
-            </dl>
+            <div style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", marginTop: "0.9rem" }}>
+              <dl className="kv" style={{ flex: "1 1 300px" }}>
+                <dt>Developer</dt><dd><code>{p.developer}</code></dd>
+                <dt>PDD hash</dt><dd><code>{p.pddHash.slice(0, 26)}…</code></dd>
+                <dt>Boundary hash</dt><dd><code>{p.polygonHash.slice(0, 26)}…</code></dd>
+              </dl>
+              <figure style={{ margin: 0, flex: "0 0 auto" }}>
+                {snap ? (
+                  <img
+                    src={snap}
+                    alt="Sentinel-2 satellite view of the project area"
+                    style={{ width: 260, height: "auto", borderRadius: "10px", border: "1px solid var(--border)" }}
+                  />
+                ) : (
+                  <div style={{ width: 260, height: 180, borderRadius: 10, border: "1px solid var(--border)",
+                    display: "grid", placeItems: "center", color: "var(--faint)", fontSize: "0.8rem" }}>
+                    {snapLoading ? "Loading satellite view…" : "No satellite view"}
+                  </div>
+                )}
+                <figcaption className="faint" style={{ marginTop: "0.35rem", textAlign: "center" }}>
+                  Sentinel-2 · boundary in red
+                </figcaption>
+              </figure>
+            </div>
           </div>
         )}
       </div>

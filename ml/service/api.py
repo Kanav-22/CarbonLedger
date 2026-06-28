@@ -118,6 +118,19 @@ if FastAPI is not None:
     def model_hash() -> Dict[str, str]:
         return {"modelWeightsHash": model_weights_hash(MODEL_PATHS)}
 
+    @app.get("/snapshot")
+    def snapshot(registry_ref: str) -> Dict[str, str]:
+        """Public Sentinel-2 thumbnail URL of the project area (boundary outlined) for the report."""
+        try:
+            rec = resolve_project(registry_ref)
+        except ProjectNotFound:
+            raise HTTPException(status_code=404, detail=f"Unknown registry ref {registry_ref}")
+        from ml.modality_a_vision.infer.observe import snapshot_url
+        try:
+            return {"url": snapshot_url(rec["polygon_geojson"])}
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"snapshot failed: {e}")
+
     @app.post("/submit")
     def submit(req: SubmitRequest) -> Dict[str, str]:
         key = store.put(
