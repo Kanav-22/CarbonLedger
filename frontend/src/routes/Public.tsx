@@ -8,59 +8,63 @@ export function Public() {
   const id = BigInt(projectId || "0");
 
   const { data: nextId } = useReadContract({
-    ...CONTRACTS.ProjectRegistry,
-    functionName: "nextProjectId",
-    chainId: CHAIN_ID,
+    ...CONTRACTS.ProjectRegistry, functionName: "nextProjectId", chainId: CHAIN_ID,
   });
-
   const { data: project, error: projectError } = useReadContract({
-    ...CONTRACTS.ProjectRegistry,
-    functionName: "getProject",
-    args: [id],
-    chainId: CHAIN_ID,
+    ...CONTRACTS.ProjectRegistry, functionName: "getProject", args: [id], chainId: CHAIN_ID,
     query: { enabled: id > 0n },
   });
-
   const { data: hasVerif } = useReadContract({
-    ...CONTRACTS.VerificationRegistry,
-    functionName: "hasVerification",
-    args: [id],
-    chainId: CHAIN_ID,
+    ...CONTRACTS.VerificationRegistry, functionName: "hasVerification", args: [id], chainId: CHAIN_ID,
     query: { enabled: id > 0n },
   });
-
   const { data: report } = useReadContract({
-    ...CONTRACTS.VerificationRegistry,
-    functionName: "getLatest",
-    args: [id],
-    chainId: CHAIN_ID,
+    ...CONTRACTS.VerificationRegistry, functionName: "getLatest", args: [id], chainId: CHAIN_ID,
     query: { enabled: id > 0n && Boolean(hasVerif) },
   });
 
   const p = project as any;
+  const count = nextId ? Number(nextId) - 1 : 0;
+
   return (
     <section>
-      <h2>Project explorer</h2>
-      <p className="muted">
-        {nextId ? `${Number(nextId) - 1} project(s) registered.` : "Connect to a network with the contracts deployed."}
-      </p>
-      <label>
-        Project ID:{" "}
-        <input value={projectId} onChange={(e) => setProjectId(e.target.value.replace(/\D/g, ""))} />
-      </label>
+      <div className="hero">
+        <h1>Project explorer</h1>
+        <p>
+          Every credit's provenance — the project's claims, the satellite-measured reality, and the
+          verdict — recorded immutably on-chain and open to anyone.
+        </p>
+      </div>
 
-      {projectError && <p className="muted">No project with that ID.</p>}
-      {p && (
-        <div className="card">
-          <h3>{p.registryRef}</h3>
-          <p>Developer: <code>{p.developer}</code></p>
-          <p>Status: <strong>{STATUS_LABELS[Number(p.status)]}</strong></p>
-          <p>PDD hash: <code>{p.pddHash}</code></p>
-          <p>Polygon hash: <code>{p.polygonHash}</code></p>
+      <div className="card">
+        <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
+          <label style={{ margin: 0 }}>
+            Project ID
+            <input style={{ maxWidth: 160 }} value={projectId}
+              onChange={(e) => setProjectId(e.target.value.replace(/\D/g, ""))} />
+          </label>
+          <span className="status-pill">
+            <span className="dot ok" /> {count} project{count === 1 ? "" : "s"} on-chain
+          </span>
         </div>
-      )}
 
-      <h3>Verification report</h3>
+        {projectError && id > 0n && <p className="muted" style={{ marginTop: "1rem" }}>No project with that ID.</p>}
+        {p && (
+          <div style={{ marginTop: "1.1rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+              <h3 style={{ margin: 0 }}>{p.registryRef}</h3>
+              <span className="status-pill">{STATUS_LABELS[Number(p.status)]}</span>
+            </div>
+            <dl className="kv" style={{ marginTop: "0.8rem" }}>
+              <dt>Developer</dt><dd><code>{p.developer}</code></dd>
+              <dt>PDD hash</dt><dd><code>{p.pddHash.slice(0, 26)}…</code></dd>
+              <dt>Boundary hash</dt><dd><code>{p.polygonHash.slice(0, 26)}…</code></dd>
+            </dl>
+          </div>
+        )}
+      </div>
+
+      <div className="section-title">Verification report</div>
       <ReportView report={report as unknown as OnChainReport} />
     </section>
   );
