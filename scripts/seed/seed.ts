@@ -11,6 +11,8 @@
  */
 import { ethers } from "hardhat";
 import { sha256, concat } from "ethers";
+import * as fs from "fs";
+import * as path from "path";
 import { deployAll } from "../deploy/deployAll";
 
 const SCALE = 10000;
@@ -80,12 +82,22 @@ async function main() {
     baselineForestFractionBps: 5000,
   });
 
-  console.log("Seeded. Contract addresses:");
-  console.log("  ProjectRegistry     ", await c.projectRegistry.getAddress());
-  console.log("  VerificationRegistry", await c.verificationRegistry.getAddress());
-  console.log("  IssuanceGate        ", await c.gate.getAddress());
-  console.log("  CarbonCredit1155    ", await c.credit.getAddress());
-  console.log("  RoleManager         ", await c.roleManager.getAddress());
+  // Auto-write the frontend address book so the dApp picks up the deployment with no manual copy.
+  const addresses = {
+    RoleManager: await c.roleManager.getAddress(),
+    ProjectRegistry: await c.projectRegistry.getAddress(),
+    EvidenceRegistry: await c.evidenceRegistry.getAddress(),
+    CarbonCredit1155: await c.credit.getAddress(),
+    VerificationRegistry: await c.verificationRegistry.getAddress(),
+    VerificationOracle: await c.oracle.getAddress(),
+    IssuanceGate: await c.gate.getAddress(),
+    MonitoringRegistry: await c.monitoring.getAddress(),
+  };
+  const outPath = path.join(__dirname, "..", "..", "frontend", "src", "generated", "addresses.json");
+  fs.writeFileSync(outPath, JSON.stringify(addresses, null, 2) + "\n");
+
+  console.log("Seeded. Wrote addresses to", outPath);
+  for (const [k, v] of Object.entries(addresses)) console.log(`  ${k.padEnd(20)} ${v}`);
   console.log("\nClean project id:", cleanId.toString(), "(credits issued)");
   console.log("GreenAcres id: 2 (blocked — Rejected)");
 }
