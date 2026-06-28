@@ -18,6 +18,7 @@ export function Developer() {
   const [lat, setLat] = useState("");
   const [lon, setLon] = useState("");
   const [areaHa, setAreaHa] = useState("");
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [info, setInfo] = useState<{ trust?: string; source?: string; note?: string; claims?: any } | null>(null);
   const [status, setStatus] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -173,13 +174,19 @@ export function Developer() {
           <summary className="muted">Advanced: paste exact boundary (GeoJSON)</summary>
           <textarea rows={2} style={{ width: "100%" }} value={polygonText} onChange={(e) => setPolygonText(e.target.value)} placeholder='{"type":"Polygon","coordinates":[[...]]}' />
         </details>
-        <p className="muted">Then choose the PDF:</p>
+        <p className="muted">Then choose the PDF and click Verify:</p>
         <input
           type="file"
           accept="application/pdf"
           disabled={busy}
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) verifyUploadedPdf(f); }}
+          onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
         />
+        <div style={{ marginTop: "0.75rem" }}>
+          <button disabled={busy || !pdfFile} onClick={() => pdfFile && verifyUploadedPdf(pdfFile)}>
+            {busy ? "Running…" : "Verify uploaded PDD"}
+          </button>
+          {pdfFile && <span className="muted"> selected: {pdfFile.name}</span>}
+        </div>
       </div>
 
       {info && (

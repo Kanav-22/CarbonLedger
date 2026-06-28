@@ -104,7 +104,14 @@ def resolve_boundary(
             "note": "Boundary supplied by the submitter (lower trust; not from the registry).",
         }
 
+    # Coordinates were given (in the PDD or by the user) but no area to size the box.
+    if (centroid is not None or user_centroid is not None) and not eff_area:
+        raise NoBoundary(
+            "Coordinates given but the project AREA is unknown (not found in the PDD). "
+            "Enter the project's Area (ha) and try again."
+        )
+
     raise NoBoundary(
         "No boundary available: project not in the boundary DB, no coordinates in the PDD, and no "
-        "coordinates or polygon supplied. Enter the project's latitude/longitude (and area)."
+        "coordinates or polygon supplied. Enter the project's latitude, longitude and area."
     )
