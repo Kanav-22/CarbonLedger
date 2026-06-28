@@ -1,0 +1,20 @@
+{
+  "name": "carbonledger-relayer",
+  "version": "1.0.0",
+  "description": "Trust-bridge relayer: listens for on-chain verification requests, runs the off-chain ML service, and submits the signed verdict to the VerificationOracle.",
+  "license": "MIT",
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "ts-node src/relayer.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "ethers": "^6.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.2"
+  }
+}
