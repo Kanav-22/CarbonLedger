@@ -1,0 +1,92 @@
+[
+  {
+    "registry_ref": "SAMPLE-Clean-1",
+    "label_over_credited": false,
+    "west_effect": 1.02,
+    "claim": {
+      "registry_ref": "SAMPLE-Clean-1", "project_type": "REDD+", "area_ha": 1000,
+      "crediting_period_start": 2015, "total_claimed_credits": 23000,
+      "claimed_baseline_deforestation_rate": 0.011
+    },
+    "observations": {
+      "observed_forest_ha": 980, "forest_at_baseline_ha": 1000,
+      "deforestation_ha_since_baseline": 5, "regional_reference_def_rate": 0.01,
+      "biomass_tco2_low": 400000, "biomass_tco2_high": 490000, "years_elapsed": 5, "cloud_fraction": 0.05
+    }
+  },
+  {
+    "registry_ref": "SAMPLE-Clean-2",
+    "label_over_credited": false,
+    "west_effect": 1.1,
+    "claim": {
+      "registry_ref": "SAMPLE-Clean-2", "project_type": "ARR", "area_ha": 2000,
+      "crediting_period_start": 2016, "total_claimed_credits": 60000,
+      "claimed_baseline_deforestation_rate": 0.012
+    },
+    "observations": {
+      "observed_forest_ha": 1950, "forest_at_baseline_ha": 1980,
+      "deforestation_ha_since_baseline": 12, "regional_reference_def_rate": 0.011,
+      "biomass_tco2_low": 800000, "biomass_tco2_high": 980000, "years_elapsed": 6, "cloud_fraction": 0.08
+    }
+  },
+  {
+    "registry_ref": "SAMPLE-Over-1",
+    "label_over_credited": true,
+    "west_effect": 4.0,
+    "claim": {
+      "registry_ref": "SAMPLE-Over-1", "project_type": "REDD+", "area_ha": 5000,
+      "crediting_period_start": 2014, "total_claimed_credits": 1000000,
+      "claimed_baseline_deforestation_rate": 0.04
+    },
+    "observations": {
+      "observed_forest_ha": 2300, "forest_at_baseline_ha": 2500,
+      "deforestation_ha_since_baseline": 300, "regional_reference_def_rate": 0.01,
+      "biomass_tco2_low": 900000, "biomass_tco2_high": 1150000, "years_elapsed": 5, "cloud_fraction": 0.1
+    }
+  },
+  {
+    "registry_ref": "SAMPLE-Over-2",
+    "label_over_credited": true,
+    "west_effect": 2.6,
+    "claim": {
+      "registry_ref": "SAMPLE-Over-2", "project_type": "REDD+", "area_ha": 8000,
+      "crediting_period_start": 2013, "total_claimed_credits": 1500000,
+      "claimed_baseline_deforestation_rate": 0.03
+    },
+    "observations": {
+      "observed_forest_ha": 6000, "forest_at_baseline_ha": 6500,
+      "deforestation_ha_since_baseline": 400, "regional_reference_def_rate": 0.012,
+      "biomass_tco2_low": 2400000, "biomass_tco2_high": 3000000, "years_elapsed": 7, "cloud_fraction": 0.12
+    }
+  },
+  {
+    "registry_ref": "SAMPLE-Over-3",
+    "label_over_credited": true,
+    "west_effect": 1.9,
+    "claim": {
+      "registry_ref": "SAMPLE-Over-3", "project_type": "REDD+", "area_ha": 3000,
+      "crediting_period_start": 2015, "total_claimed_credits": 500000,
+      "claimed_baseline_deforestation_rate": 0.025
+    },
+    "observations": {
+      "observed_forest_ha": 2400, "forest_at_baseline_ha": 2700,
+      "deforestation_ha_since_baseline": 150, "regional_reference_def_rate": 0.013,
+      "biomass_tco2_low": 960000, "biomass_tco2_high": 1200000, "years_elapsed": 6, "cloud_fraction": 0.15
+    }
+  },
+  {
+    "registry_ref": "SAMPLE-Borderline-1",
+    "label_over_credited": true,
+    "west_effect": 1.6,
+    "claim": {
+      "registry_ref": "SAMPLE-Borderline-1", "project_type": "REDD+", "area_ha": 1500,
+      "crediting_period_start": 2016, "total_claimed_credits": 120000,
+      "claimed_baseline_deforestation_rate": 0.02
+    },
+    "observations": {
+      "observed_forest_ha": 1300, "forest_at_baseline_ha": 1400,
+      "deforestation_ha_since_baseline": 60, "regional_reference_def_rate": 0.012,
+      "biomass_tco2_low": 520000, "biomass_tco2_high": 650000, "years_elapsed": 5, "cloud_fraction": 0.2
+    }
+  }
+]
