@@ -75,7 +75,7 @@ describe("Trust bridge (relayer helpers + oracle)", () => {
     const packed = greenAcresPacked(modelHash, bundleHash);
     await f.oracle
       .connect(f.oracleRelayer)
-      .fulfillVerification(requestId, toReportStruct(packed), modelHash, bundleHash, "0x");
+      .submitAttestation(requestId, toReportStruct(packed), modelHash, bundleHash, "0x");
 
     expect(await f.verificationRegistry.hasVerification(projectId)).to.equal(true);
     const latest = await f.verificationRegistry.getLatest(projectId);
@@ -114,7 +114,7 @@ describe("Trust bridge (relayer helpers + oracle)", () => {
     const wrongHash = ethers.id("tampered-inputs");
     const packed = greenAcresPacked(modelHash, wrongHash);
     await expect(
-      f.oracle.connect(f.oracleRelayer).fulfillVerification(requestId, toReportStruct(packed), modelHash, wrongHash, "0x")
+      f.oracle.connect(f.oracleRelayer).submitAttestation(requestId, toReportStruct(packed), modelHash, wrongHash, "0x")
     ).to.be.revertedWithCustomError(f.oracle, "InputHashMismatch");
   });
 });

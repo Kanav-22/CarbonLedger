@@ -4,7 +4,7 @@
  *  - inputBundleHash: MUST match ml/common/hashing.py::input_bundle_hash, i.e.
  *    sha256(pddHash || polygonHash) over raw bytes.
  *  - toReportStruct: convert the ML service's `packed` JSON into the tuple the
- *    VerificationOracle.fulfillVerification expects.
+ *    VerificationOracle.submitAttestation expects.
  */
 import { sha256, concat } from "ethers";
 

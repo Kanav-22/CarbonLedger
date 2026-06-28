@@ -68,7 +68,7 @@ async function main() {
     await c.evidenceRegistry.connect(developer).addEvidence(id, 1, polyHash, "ipfs://poly");
     const bundle = sha256(concat([pddHash, polyHash]));
     const rid = await requestId(await c.oracle.connect(developer).requestVerification(id, bundle), c.oracle);
-    await c.oracle.connect(relayer).fulfillVerification(rid, packed(grade, fields, model, bundle), model, bundle, "0x");
+    await c.oracle.connect(relayer).submitAttestation(rid, packed(grade, fields, model, bundle), model, bundle, "0x");
     return id;
   }
 

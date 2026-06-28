@@ -5,7 +5,8 @@
  *   1. read the project's anchored PDD + polygon hashes from EvidenceRegistry,
  *   2. independently recompute inputBundleHash and assert it matches the request,
  *   3. call the off-chain ML service (/verify) to run modality B + A + reconciliation,
- *   4. submit fulfillVerification(report, modelWeightsHash, inputDataHash, proof) as ORACLE.
+ *   4. submit submitAttestation(report, modelWeightsHash, inputDataHash, proof) as ORACLE
+ *      (recorded once `quorum` independent verifiers agree).
  *
  * Run: set env (see .env.example) then `npm start`. Requires the ML service (uvicorn) and a
  * chain RPC. ABIs are loaded from the compiled Hardhat artifacts.
@@ -83,7 +84,7 @@ async function handleRequest(
 
   // 4. Submit the verdict.
   const report = toReportStruct(data.packed);
-  const tx = await oracle.fulfillVerification(
+  const tx = await oracle.submitAttestation(
     requestId,
     report,
     data.modelWeightsHash,

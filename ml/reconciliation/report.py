@@ -111,7 +111,7 @@ def report_hash(report: DiscrepancyReport) -> str:
 
 
 def pack_for_chain(report: DiscrepancyReport, report_cid: str) -> Dict[str, Any]:
-    """Produce the struct fields for VerificationOracle.fulfillVerification.
+    """Produce the struct fields for VerificationOracle.submitAttestation.
 
     modelWeightsHash / inputDataHash / timestamp are filled by the relayer + oracle.
     """

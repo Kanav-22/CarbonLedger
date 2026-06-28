@@ -1,7 +1,7 @@
 """Verification pipeline core — the off-chain computation the relayer invokes.
 
 run_verification(...) runs modality B (claims) + modality A (observed) + reconciliation, and
-returns everything the relayer needs to call VerificationOracle.fulfillVerification:
+returns everything the relayer needs to call VerificationOracle.submitAttestation:
   - the packed on-chain report tuple,
   - the model-weights commitment,
   - the recomputed input-data hash (bound to the anchored evidence),

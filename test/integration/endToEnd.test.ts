@@ -78,7 +78,7 @@ describe("Carbon Ledger — end to end", () => {
     const report = makeReport(reportOverrides);
     await oracle
       .connect(oracleRelayer)
-      .fulfillVerification(requestId, report, modelHash, inputBundleHash, "0x");
+      .submitAttestation(requestId, report, modelHash, inputBundleHash, "0x");
 
     return { projectId, modelHash, inputBundleHash };
   }
@@ -187,7 +187,7 @@ describe("Carbon Ledger — end to end", () => {
 
     const badModel = ethers.id("evil-model");
     await expect(
-      oracle.connect(f.oracleRelayer).fulfillVerification(requestId, makeReport(), badModel, inputBundleHash, "0x")
+      oracle.connect(f.oracleRelayer).submitAttestation(requestId, makeReport(), badModel, inputBundleHash, "0x")
     ).to.be.revertedWithCustomError(oracle, "ModelNotAllowed");
   });
 });

@@ -9,6 +9,7 @@ export function Regulator() {
   const [role, setRole] = useState<keyof typeof ROLE_IDS>("PROJECT_DEVELOPER_ROLE");
   const [modelHash, setModelHash] = useState("");
   const [maxGrade, setMaxGrade] = useState("3");
+  const [quorum, setQuorum] = useState("2");
 
   return (
     <section>
@@ -68,6 +69,27 @@ export function Regulator() {
           }
         >
           Allow model
+        </button>
+      </div>
+
+      <div className="card">
+        <h3>Verifier consensus</h3>
+        <p className="muted">
+          How many independent relayers must agree on the exact verdict before it is recorded.
+          Higher = more decentralized trust, no single relayer can push a result.
+        </p>
+        <label>Quorum (M-of-N) <input value={quorum} onChange={(e) => setQuorum(e.target.value.replace(/\D/g, ""))} /></label>
+        <button
+          disabled={isPending || !quorum || quorum === "0"}
+          onClick={() =>
+            writeContract({
+              ...CONTRACTS.VerificationOracle,
+              functionName: "setQuorum",
+              args: [BigInt(quorum)],
+            })
+          }
+        >
+          Set quorum
         </button>
       </div>
 
