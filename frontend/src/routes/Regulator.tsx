@@ -1,0 +1,84 @@
+import { useState } from "react";
+import { useWriteContract } from "wagmi";
+import { CONTRACTS, ROLE_IDS, GRADE_LABELS } from "../lib/contracts";
+
+export function Regulator() {
+  const { writeContract, isPending } = useWriteContract();
+  const [grantee, setGrantee] = useState("");
+  const [role, setRole] = useState<keyof typeof ROLE_IDS>("PROJECT_DEVELOPER_ROLE");
+  const [modelHash, setModelHash] = useState("");
+  const [maxGrade, setMaxGrade] = useState("3");
+
+  return (
+    <section>
+      <h2>Regulator</h2>
+
+      <div className="card">
+        <h3>Onboard a role</h3>
+        <label>
+          Role{" "}
+          <select value={role} onChange={(e) => setRole(e.target.value as keyof typeof ROLE_IDS)}>
+            {Object.keys(ROLE_IDS).map((r) => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+        </label>
+        <label>Address <input value={grantee} onChange={(e) => setGrantee(e.target.value)} placeholder="0x…" /></label>
+        <button
+          disabled={isPending || !grantee}
+          onClick={() =>
+            writeContract({
+              ...CONTRACTS.RoleManager,
+              functionName: "grantRole",
+              args: [ROLE_IDS[role], grantee as `0x${string}`],
+            })
+          }
+        >
+          Grant role
+        </button>
+      </div>
+
+      <div className="card">
+        <h3>Commit an allowed model</h3>
+        <p className="muted">Allowlist the exact model-weights hash before the oracle can use it.</p>
+        <label>Model hash <input value={modelHash} onChange={(e) => setModelHash(e.target.value)} placeholder="0x…" /></label>
+        <button
+          disabled={isPending || !modelHash}
+          onClick={() =>
+            writeContract({
+              ...CONTRACTS.VerificationOracle,
+              functionName: "setModelAllowed",
+              args: [modelHash as `0x${string}`, true],
+            })
+          }
+        >
+          Allow model
+        </button>
+      </div>
+
+      <div className="card">
+        <h3>Issuance policy</h3>
+        <label>
+          Max acceptable grade{" "}
+          <select value={maxGrade} onChange={(e) => setMaxGrade(e.target.value)}>
+            {GRADE_LABELS.map((g, i) => (
+              <option key={g} value={i}>{g}</option>
+            ))}
+          </select>
+        </label>
+        <button
+          disabled={isPending}
+          onClick={() =>
+            writeContract({
+              ...CONTRACTS.IssuanceGate,
+              functionName: "setPolicy",
+              args: [Number(maxGrade), true],
+            })
+          }
+        >
+          Set policy
+        </button>
+      </div>
+    </section>
+  );
+}
