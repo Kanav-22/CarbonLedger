@@ -105,14 +105,40 @@ async function main() {
   const project = new ethers.Contract(cfg.projectAddr, projectAbi, provider);
 
   console.log(`Relayer listening as ${wallet.address} on ${cfg.rpcUrl}`);
-  oracle.on("VerificationRequested", async (requestId, projectId, inputBundleHash_) => {
+
+  // Poll for events (contract.on log-filters are unreliable against Hardhat in ethers v6).
+  const processed = new Set<string>();
+  let from = 0;
+  const filter = oracle.filters.VerificationRequested();
+
+  async function poll() {
     try {
-      console.log(`VerificationRequested project=${projectId} request=${requestId}`);
-      await handleRequest(cfg, oracle, evidence, project, requestId, projectId, inputBundleHash_);
+      const head = await provider.getBlockNumber();
+      if (head < from) return;
+      const events = await oracle.queryFilter(filter, from, head);
+      from = head + 1;
+      for (const ev of events as any[]) {
+        const requestId = ev.args.requestId as string;
+        const projectId = ev.args.projectId as bigint;
+        const inputBundleHash_ = ev.args.inputBundleHash as string;
+        if (processed.has(requestId)) continue;
+        processed.add(requestId);
+        const req = await oracle.requests(requestId);
+        if (req.finalized) continue; // already verified
+        console.log(`VerificationRequested project=${projectId} request=${requestId}`);
+        try {
+          await handleRequest(cfg, oracle, evidence, project, requestId, projectId, inputBundleHash_);
+        } catch (e) {
+          console.error("handler error", e);
+        }
+      }
     } catch (e) {
-      console.error("handler error", e);
+      console.error("poll error", (e as Error).message);
     }
-  });
+  }
+
+  await poll();
+  setInterval(poll, 3000);
 }
 
 if (require.main === module) {
