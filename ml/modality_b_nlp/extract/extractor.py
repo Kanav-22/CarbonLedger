@@ -195,7 +195,8 @@ def _extract_with_ollama(pdd_text: str, model: str = "qwen2.5:3b") -> ClaimedFie
     prompt = (
         "You extract structured data from carbon-credit Project Design Documents.\n"
         "Return ONLY a JSON object with exactly these keys:\n"
-        "  registry_ref (string, e.g. 'VCS-844'),\n"
+        "  registry_ref (the registry/VCS project identifier EXACTLY as written in this document, "
+        "or null if not clearly stated. Do NOT guess or use any example value),\n"
         "  project_type (one of 'REDD+','ARR','IFM'),\n"
         "  area_ha (number, hectares),\n"
         "  crediting_period_start (integer year),\n"

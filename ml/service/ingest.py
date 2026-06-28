@@ -37,8 +37,11 @@ def ingest_pdf(
     text = pdf_bytes_to_text(pdf_bytes)
     claims = extract_claims(text, provider=provider_b)
 
+    # Only an explicitly-supplied registry_ref is trusted to select an authoritative boundary.
+    # The LLM-extracted ref is informational only (it can be wrong/hallucinated), so it must NOT
+    # pick a boundary — otherwise a misread id could verify against the wrong project's polygon.
     boundary = resolve_boundary(
-        registry_ref or (claims.registry_ref if claims.registry_ref != "UNKNOWN" else None),
+        registry_ref,
         claims.location_centroid,
         claims.area_ha,
         user_polygon,
