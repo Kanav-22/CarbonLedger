@@ -1,8 +1,14 @@
 """Transparent grading: map the reconciliation field deltas to an integrity Grade.
 
-Thresholds are explicit and governable (mirrored by the on-chain policy in IssuanceGate).
-There is deliberately no learned black box here — a regulator can audit every cutoff. The
-threshold values are motivated by the West et al. 2023 distributions of over-crediting.
+Grading philosophy (matches the project's stated stance):
+  - The grade is driven by what the satellite *directly observes*: does the claimed forest actually
+    exist, does its area match, is the area still forested? These are the strong, defensible signals.
+  - The additionality-dependent metrics (threat overstatement, credit inflation, avoided-deforestation)
+    rest on a *contested counterfactual baseline*. They are reported and can lower the grade to a
+    caution (C), but they never by themselves force a hard rejection — because we cannot observe the
+    counterfactual. This avoids reflexively rejecting every avoided-deforestation project.
+
+Thresholds are explicit and governable; there is no learned black box.
 """
 
 from __future__ import annotations
@@ -15,15 +21,16 @@ from ml.common.schemas import Grade, FieldDiscrepancy
 
 @dataclass
 class Thresholds:
-    area_tol: float = 0.10  # |area delta| acceptable
-    threat_a: float = 1.25  # <= => grade A on threat
-    threat_c: float = 2.0  # >= => at least C
-    threat_d: float = 4.0  # >= => D
-    inflation_a: float = 1.15
-    inflation_b: float = 1.5
-    inflation_c: float = 3.0  # >= => D
-    # observed actual deforestation inside the polygon that is itself disqualifying
-    severe_area_loss: float = 0.50  # area_vs_observed_forest delta >= => severe over-claim
+    # Directly observable (can drive rejection)
+    min_baseline_forest: float = 0.20  # < this => almost no forest in the area => Rejected
+    area_reject: float = 0.50          # claimed area >= 2x observed forest => gross over-claim (D)
+    area_concern: float = 0.30         # material area shortfall => C
+    area_minor: float = 0.12           # small shortfall => B
+    # Additionality-dependent (caution only, never auto-reject)
+    inflation_concern: float = 3.0
+    inflation_minor: float = 1.5
+    threat_concern: float = 3.0
+    threat_minor: float = 1.5
 
 
 def _get(fields: List[FieldDiscrepancy], name: str) -> FieldDiscrepancy | None:
@@ -37,24 +44,30 @@ def grade_report(fields: List[FieldDiscrepancy], t: Thresholds | None = None) ->
     t = t or Thresholds()
 
     area = _get(fields, "area_vs_observed_forest")
+    baseline = _get(fields, "baseline_forest_fraction")
     threat = _get(fields, "threat_overstatement")
     inflation = _get(fields, "credit_inflation")
 
     area_delta = abs(area.delta) if area else 0.0
+    baseline_frac = baseline.delta if baseline else 1.0
     threat_x = threat.delta if threat else 1.0
     inflation_x = inflation.delta if inflation else 1.0
 
-    # Severe / Rejected
-    if inflation_x >= t.inflation_c or threat_x >= t.threat_d or area_delta >= t.severe_area_loss:
-        return Grade.Rejected if inflation_x >= 2 * t.inflation_c else Grade.D
+    # --- Directly observable: can the claim physically be true? (these can reject) ---
+    if baseline_frac < t.min_baseline_forest:
+        return Grade.Rejected  # essentially no forest in the project area
+    if area_delta >= t.area_reject:
+        return Grade.D  # claimed area roughly double the observed forest: gross over-claim
 
-    # Material -> C
-    if inflation_x >= t.inflation_b or threat_x >= t.threat_c:
+    # --- Additionality-dependent signals (contested) -> caution only ---
+    additionality_concern = inflation_x >= t.inflation_concern or threat_x >= t.threat_concern
+    if area_delta >= t.area_concern or additionality_concern:
         return Grade.C
-
-    # Minor -> B
-    if inflation_x > t.inflation_a or threat_x > t.threat_a or area_delta > t.area_tol:
+    if (
+        area_delta > t.area_minor
+        or inflation_x >= t.inflation_minor
+        or threat_x >= t.threat_minor
+    ):
         return Grade.B
 
-    # All within tolerance -> A
     return Grade.A
