@@ -1,0 +1,6 @@
+[
+  { "registry_ref": "VCS-844",  "label_over_credited": true,
+    "note": "GreenAcres: claims 4%/yr baseline threat on intact forest; West-style over-crediting." },
+  { "registry_ref": "VCS-1201", "label_over_credited": false,
+    "note": "Sungai: claims ~regional 1.1%/yr baseline; conservative." }
+]

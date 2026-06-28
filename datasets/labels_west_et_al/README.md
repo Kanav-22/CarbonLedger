@@ -23,3 +23,21 @@ over-credited, **automatically and reproducibly**, using the Carbon Ledger recon
 Build that JSON by joining the DOI labels + polygons + PDD-extracted claims + GEE observations.
 Until then, `sample_projects.json` here is a small **illustrative** set (synthetic numbers in the
 shape of the real data) so the benchmark machinery is runnable and tested end to end.
+
+## Two benchmarks
+
+- `ml/evaluation/benchmark.py` — runs over a staged JSON (illustrative numbers). Fast, no services.
+- `ml/evaluation/benchmark_live.py` — runs the **real pipeline** (live Earth Engine + Ollama) over
+  authoritative project boundaries resolved from the registry, scored against
+  `datasets/registry/labels.json`. This is the real-pipeline evaluation; currently 2 real-boundary
+  projects (an over-credited and a conservative one), P/R/F1 = 1.0.
+
+## Scaling to the full West et al. set (the remaining data step)
+
+1. Download the DOI replication data → per-project over/under-crediting effect → `label_over_credited`.
+2. Pull each project's boundary from the Nature Scientific Data DB (keyed by registry id).
+3. Pull each project's PDD PDF from the Verra registry.
+4. Add each as an entry in `datasets/registry/authoritative_projects.json` (+ a row in `labels.json`).
+5. Run `python -m ml.evaluation.benchmark_live` → real precision/recall over the full set.
+
+The harness already does steps 4→5; steps 1–3 are a one-time ingestion (external downloads).
