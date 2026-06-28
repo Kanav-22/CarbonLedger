@@ -90,6 +90,27 @@ def _coerce_num(v: Any) -> Any:
     return v
 
 
+def _coerce_centroid(v: Any) -> Any:
+    """Parse a centroid into (lat, lon) floats from [lat,lon], {lat,lon}, or 'lat, lon'."""
+    if v is None:
+        return None
+    if isinstance(v, dict):
+        lat = v.get("lat", v.get("latitude"))
+        lon = v.get("lon", v.get("lng", v.get("longitude")))
+        v = [lat, lon]
+    if isinstance(v, str):
+        parts = [p for p in _NUM_RE.findall(v.replace(",", " ")) if p]
+        v = parts[:2] if len(parts) >= 2 else None
+    if isinstance(v, (list, tuple)) and len(v) >= 2:
+        try:
+            lat, lon = float(v[0]), float(v[1])
+        except (TypeError, ValueError):
+            return None
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            return (lat, lon)
+    return None
+
+
 def _normalize(raw: Dict[str, Any]) -> Dict[str, Any]:
     """Map a loosely-structured LLM JSON object onto the canonical claim schema."""
     g = lambda *keys: next((raw[k] for k in keys if k in raw and raw[k] not in (None, "", "null")), None)
@@ -119,20 +140,57 @@ def _normalize(raw: Dict[str, Any]) -> Dict[str, Any]:
         "total_claimed_credits": total,
         "estimated_annual_er_tco2": annual,
         "claimed_baseline_deforestation_rate": rate,
-        "location_centroid": g("location_centroid", "centroid"),
+        "location_centroid": _coerce_centroid(g("location_centroid", "centroid", "coordinates", "location")),
     }
     if out["crediting_period_start"] is not None:
         out["crediting_period_start"] = int(out["crediting_period_start"])
     return out
 
 
+def find_coordinates(text: str):
+    """Best-effort scan for a (lat, lon) in decimal-with-hemisphere form, e.g. '1.23 S, 103.4 E'."""
+    import re
+
+    m = re.search(
+        r"([0-9]{1,2}(?:\.[0-9]+)?)\s*[°ºo]?\s*([NS])[ ,;]+([0-9]{1,3}(?:\.[0-9]+)?)\s*[°ºo]?\s*([EW])",
+        text,
+    )
+    if not m:
+        m = re.search(
+            r"lat[a-z]*[:\s]+(-?[0-9]{1,2}\.[0-9]+).{0,20}?long?[a-z]*[:\s]+(-?[0-9]{1,3}\.[0-9]+)",
+            text,
+            re.I,
+        )
+        if m:
+            return (float(m.group(1)), float(m.group(2)))
+        return None
+    lat = float(m.group(1)) * (-1 if m.group(2).upper() == "S" else 1)
+    lon = float(m.group(3)) * (-1 if m.group(4).upper() == "W" else 1)
+    return (lat, lon)
+
+
+def _focus(text: str, max_chars: int = 14000) -> str:
+    """Keep the title page + sections relevant to the claim fields, so a long PDD fits the LLM."""
+    from ml.modality_b_nlp.extract.pdf_parser import relevant_excerpt
+
+    if len(text) <= max_chars:
+        return text
+    head = text[:2500]
+    body = relevant_excerpt(text, max_chars=max_chars - len(head))
+    return (head + "\n...\n" + body)[:max_chars]
+
+
 def _extract_with_ollama(pdd_text: str, model: str = "qwen2.5:3b") -> ClaimedFields:
     """Local LLM extraction (free tier). Requires a running Ollama server + the model pulled.
 
     The prompt enforces a strict JSON schema; we then normalize/validate the result so small
-    formatting variations from the model don't break extraction.
+    formatting variations from the model don't break extraction. Long PDDs are focused to the
+    relevant sections first (LLM context limit), and coordinates are backfilled by regex.
     """
     import ollama  # type: ignore  # noqa
+
+    full_text = pdd_text
+    pdd_text = _focus(pdd_text)
 
     prompt = (
         "You extract structured data from carbon-credit Project Design Documents.\n"
@@ -146,10 +204,14 @@ def _extract_with_ollama(pdd_text: str, model: str = "qwen2.5:3b") -> ClaimedFie
         "look for phrases like 'totalling X tCO2e over the crediting period' or 'estimated total emission reductions'),\n"
         "  estimated_annual_er_tco2 (number, average per year, or null),\n"
         "  claimed_baseline_deforestation_rate (number as a fraction per year, e.g. 0.04 for 4%/yr, or null),\n"
-        "  location_centroid (null).\n"
+        "  location_centroid (the project's approximate centre as [latitude, longitude] in decimal "
+        "degrees if any coordinates are stated, else null).\n"
         "Use null when a value is not stated. Do not invent values.\n\n"
         f"DOCUMENT:\n{pdd_text}\n\nJSON:"
     )
     resp = ollama.generate(model=model, prompt=prompt, format="json", options={"temperature": 0})
     raw = json.loads(resp["response"])
-    return _from_dict(_normalize(raw))
+    norm = _normalize(raw)
+    if norm.get("location_centroid") is None:
+        norm["location_centroid"] = find_coordinates(full_text)  # regex fallback over full text
+    return _from_dict(norm)

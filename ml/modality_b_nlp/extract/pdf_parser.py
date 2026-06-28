@@ -34,6 +34,14 @@ def pdf_to_text(path: str) -> str:
     return "\n".join(page.get_text() for page in doc)
 
 
+def pdf_bytes_to_text(data: bytes) -> str:
+    """Extract text from raw PDF bytes (e.g. an uploaded file)."""
+    if fitz is None:
+        raise RuntimeError("PyMuPDF (fitz) not installed; pip install pymupdf")
+    doc = fitz.open(stream=data, filetype="pdf")
+    return "\n".join(page.get_text() for page in doc)
+
+
 def relevant_excerpt(text: str, max_chars: int = 6000) -> str:
     """Return paragraphs near relevant headings, capped, to focus the LLM prompt."""
     lines = text.splitlines()

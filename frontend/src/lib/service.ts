@@ -45,6 +45,34 @@ export async function resolveProject(
   return (await r.json()) as ResolveResult;
 }
 
+export interface IngestResult {
+  registry_ref: string;
+  pdd_hash: `0x${string}`;
+  polygon_hash: `0x${string}`;
+  input_bundle_hash: `0x${string}`;
+  claims: Record<string, unknown>;
+  polygon_geojson: unknown;
+  boundary_source: string;
+  trust: string;
+  note: string;
+}
+
+export async function ingestPdf(
+  pdfBase64: string,
+  opts: { registry_ref?: string; polygon_geojson?: unknown; provider_a: string; provider_b: string }
+): Promise<IngestResult> {
+  const r = await fetch(`${BASE}/ingest_pdf`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ pdf_base64: pdfBase64, ...opts }),
+  });
+  if (!r.ok) {
+    const detail = await r.json().catch(() => ({}));
+    throw new Error(`service /ingest_pdf failed: ${r.status} ${(detail as any).detail || ""}`);
+  }
+  return (await r.json()) as IngestResult;
+}
+
 export async function getModelHash(): Promise<string> {
   const r = await fetch(`${BASE}/model_hash`);
   if (!r.ok) throw new Error(`service /model_hash failed: ${r.status}`);

@@ -23,9 +23,13 @@ except Exception:  # pragma: no cover - web deps optional for the core
     FastAPI = None  # type: ignore
     BaseModel = object  # type: ignore
 
+import base64
+
 from ml.common.hashing import model_weights_hash, input_bundle_hash
 from ml.common.registry import resolve_project, list_projects, ProjectNotFound
+from ml.common.boundary import NoBoundary
 from ml.service.pipeline import run_verification, MODEL_PATHS
+from ml.service.ingest import ingest_pdf
 from ml.service import store
 
 
@@ -47,6 +51,13 @@ if FastAPI is not None:
 
     class ResolveRequest(BaseModel):
         registry_ref: str
+        provider_a: str = "gee"
+        provider_b: str = "ollama"
+
+    class IngestPdfRequest(BaseModel):
+        pdf_base64: str
+        registry_ref: Optional[str] = None
+        polygon_geojson: Optional[Dict[str, Any]] = None
         provider_a: str = "gee"
         provider_b: str = "ollama"
 
@@ -110,6 +121,25 @@ if FastAPI is not None:
             },
         )
         return {"input_bundle_hash": key}
+
+    @app.post("/ingest_pdf")
+    def ingest(req: IngestPdfRequest) -> Dict[str, Any]:
+        """Ingest an arbitrary PDD (base64 PDF): parse, extract claims, resolve a boundary, store.
+        Returns the on-chain hashes + extracted claims + boundary trust level."""
+        try:
+            data = base64.b64decode(req.pdf_base64)
+        except Exception:
+            raise HTTPException(status_code=400, detail="pdf_base64 is not valid base64")
+        try:
+            return ingest_pdf(
+                data,
+                registry_ref=req.registry_ref,
+                user_polygon=req.polygon_geojson,
+                provider_a=req.provider_a,
+                provider_b=req.provider_b,
+            )
+        except NoBoundary as e:
+            raise HTTPException(status_code=422, detail=str(e))
 
     @app.post("/verify")
     def verify(req: VerifyRequest) -> Dict[str, Any]:
