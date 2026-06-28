@@ -9,7 +9,8 @@ type Hashes = { registryRef: string; pddHash: `0x${string}`; polygonHash: `0x${s
 
 export function Developer() {
   const { writeContractAsync } = useWriteContract();
-  const publicClient = usePublicClient();
+  // Always target the local Hardhat chain for reads/receipts, regardless of the wallet's network.
+  const publicClient = usePublicClient({ chainId: CHAIN_ID });
 
   const [providerA, setProviderA] = useState("gee");
   const [providerB, setProviderB] = useState("ollama");
