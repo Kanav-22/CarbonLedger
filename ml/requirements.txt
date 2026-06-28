@@ -1,0 +1,21 @@
+# Reconciliation core (Phase 5) — zero hard deps beyond the stdlib; tests use pytest.
+pytest>=8.0
+
+# --- Later phases (install when building modalities A/B + service) ---
+# Modality B (document NLP):
+#   pymupdf>=1.24        # PDF text extraction
+#   pdfplumber>=0.11
+#   ollama>=0.3          # local Qwen2.5 extraction (free tier)
+#   pydantic>=2.7        # service-boundary schema validation
+# Modality A (satellite vision):
+#   earthengine-api>=1.0 # Google Earth Engine (Hansen, Sentinel-2, Dynamic World)
+#   torch>=2.3
+#   transformers>=4.44
+#   terratorch>=0.99     # Prithvi-EO fine-tuning
+#   rasterio>=1.3
+#   shapely>=2.0
+#   pyproj>=3.6
+# Service + relayer bridge:
+#   fastapi>=0.111
+#   uvicorn>=0.30
+#   web3>=6.20
