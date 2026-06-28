@@ -17,7 +17,7 @@ import { inputBundleHash, toReportStruct, PackedReport } from "./bridge";
 
 dotenv.config();
 
-const ART = "../artifacts/contracts";
+const ART = "../../artifacts/contracts";
 /* eslint-disable @typescript-eslint/no-var-requires */
 const oracleAbi = require(`${ART}/oracle/VerificationOracle.sol/VerificationOracle.json`).abi;
 const evidenceAbi = require(`${ART}/evidence/EvidenceRegistry.sol/EvidenceRegistry.json`).abi;
