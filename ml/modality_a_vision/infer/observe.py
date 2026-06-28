@@ -51,8 +51,87 @@ def _observe_mock(polygon_geojson: dict, obs: Dict[str, Any]) -> ObservedMetrics
     )
 
 
+# --- Real Google Earth Engine provider ---------------------------------------------------------
+
+HANSEN_ASSET = "UMD/hansen/global_forest_change_2024_v1_12"
+HANSEN_LATEST_YEAR = 2024
+CANOPY_THRESHOLD = 30  # % tree cover to count as "forest" (standard FAO-style cutoff)
+# Above-ground biomass proxy for tropical forest (t/ha). ESA CCI Biomass / GEDI can replace this.
+AGB_LOW_T_HA = 150.0
+AGB_HIGH_T_HA = 350.0
+C_FRACTION = 0.47
+CO2_PER_C = 44.0 / 12.0
+_EE_PROJECT_ENV = "EE_PROJECT"
+
+
+def _tco2_per_ha(agb_t_ha: float) -> float:
+    return agb_t_ha * C_FRACTION * CO2_PER_C
+
+
 def _observe_gee(polygon_geojson: dict, baseline_year: int) -> ObservedMetrics:
-    raise NotImplementedError(
-        "GEE provider requires earthengine-api + authentication; see ml/requirements.txt. "
-        "Use provider='mock' with staged observations for offline runs."
+    """Pull real observed metrics from Hansen Global Forest Change over the project polygon.
+
+    Computes forest area at baseline, current forest, deforestation since baseline (all in ha),
+    and a regional reference deforestation rate from a buffer around the project. Biomass is a
+    documented per-ha proxy (swap in ESA CCI Biomass / GEDI for production).
+    """
+    import os
+    import ee
+
+    project = os.environ.get(_EE_PROJECT_ENV)
+    try:
+        ee.Initialize(project=project) if project else ee.Initialize()
+    except Exception:
+        ee.Initialize(project=project)
+
+    geom = ee.Geometry(polygon_geojson if polygon_geojson.get("type") != "Feature" else polygon_geojson["geometry"])
+    hansen = ee.Image(HANSEN_ASSET)
+    treecover = hansen.select("treecover2000")
+    # lossyear is masked over no-loss pixels; unmask to 0 so the forest masks are computed correctly.
+    lossyear = hansen.select("lossyear").unmask(0)
+    pix = ee.Image.pixelArea()
+
+    forest2000 = treecover.gte(CANOPY_THRESHOLD)
+    base_code = max(0, baseline_year - 2000)
+    loss_before_base = lossyear.gte(1).And(lossyear.lte(base_code))
+    loss_since_base = lossyear.gt(base_code)  # up to latest
+
+    forest_at_baseline = forest2000.And(loss_before_base.Not())
+    loss_since = forest_at_baseline.And(loss_since_base)
+    forest_now = forest_at_baseline.And(loss_since.Not())
+
+    bands = (
+        forest_at_baseline.multiply(pix).rename("base")
+        .addBands(forest_now.multiply(pix).rename("now"))
+        .addBands(loss_since.multiply(pix).rename("loss"))
+    )
+    scale = 30
+
+    def _areas(region):
+        d = bands.reduceRegion(
+            reducer=ee.Reducer.sum(), geometry=region, scale=scale, maxPixels=1e10, bestEffort=True
+        ).getInfo()
+        return {k: (v or 0.0) / 10_000.0 for k, v in d.items()}  # m2 -> ha
+
+    proj = _areas(geom)
+    buf = _areas(geom.buffer(20_000))
+
+    years = max(HANSEN_LATEST_YEAR - baseline_year, 1)
+    geometric_area_ha = geom.area(maxError=10).getInfo() / 10_000.0
+    forest_now_ha = proj["now"]
+    forest_base_ha = proj["base"]
+    loss_ha = proj["loss"]
+
+    ref_rate = (buf["loss"] / buf["base"] / years) if buf["base"] > 0 else 0.0
+
+    return ObservedMetrics(
+        observed_forest_ha=forest_now_ha,
+        geometric_area_ha=geometric_area_ha,
+        forest_at_baseline_ha=forest_base_ha,
+        deforestation_ha_since_baseline=loss_ha,
+        regional_reference_def_rate=ref_rate,
+        biomass_tco2_low=forest_now_ha * _tco2_per_ha(AGB_LOW_T_HA),
+        biomass_tco2_high=forest_now_ha * _tco2_per_ha(AGB_HIGH_T_HA),
+        years_elapsed=years,
+        cloud_fraction=0.0,  # Hansen is an annual cloud-free composite; S2-based estimate optional
     )

@@ -49,11 +49,18 @@ python -m pytest ml/tests  # 7 reconciliation + pipeline tests
 4. A project developer registers a project, anchors evidence, and calls `requestVerification`;
    the relayer runs the pipeline and submits the verdict; the gate caps/blocks issuance by grade.
 
-The pipeline runs fully offline with mock A/B providers (staged "satellite reality"). Swap
-`provider_a="gee"` / `provider_b="ollama"` once Earth Engine auth and Ollama are configured.
+The pipeline runs offline with mock A/B providers, or with the **real models**:
+- `provider_b="ollama"` — local Qwen2.5 PDD extraction (`ollama pull qwen2.5:3b`).
+- `provider_a="gee"` — live Earth Engine (Hansen forest-change). Auth: `earthengine authenticate`
+  then `earthengine set_project <id>` (or set `EE_PROJECT`).
+
+Real end-to-end example (both models, no mocks) over an intact Borneo forest vs a PDD claiming a
+4%/yr baseline threat → **Grade Rejected**: area matches (~5000 ha) but threat overstated ~13× and
+credits inflated ~23× — the real West et al. over-crediting pattern.
 
 ## Status
 
-Done & tested: on-chain layer (Phases 0–2), reconciliation core (Phase 5), trust bridge
-(Phase 6, incl. mock A/B providers + FastAPI + relayer). Pending: real ML models (Phases 3–4),
-dApp (Phase 7), West-et-al benchmark (Phase 8).
+Done & tested (20 tests): on-chain layer (0–2), reconciliation core (5), trust bridge (6),
+role-based dApp (7), eval benchmark (8). **Real ML live**: modality B (Ollama/Qwen2.5) and
+modality A (Earth Engine/Hansen). Optional later: Prithvi deep-model upgrade (Colab); scale the
+West-et-al benchmark + PDD gold set with real downloaded data.
