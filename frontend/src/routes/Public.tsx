@@ -65,27 +65,21 @@ export function Public() {
               <h3 style={{ margin: 0 }}>{p.registryRef}</h3>
               <span className="status-pill">{STATUS_LABELS[Number(p.status)]}</span>
             </div>
-            <div style={{ display: "flex", gap: "1.25rem", flexWrap: "wrap", marginTop: "0.9rem" }}>
-              <dl className="kv" style={{ flex: "1 1 300px" }}>
+            <div className="project-grid">
+              <dl className="kv">
                 <dt>Developer</dt><dd><code>{p.developer}</code></dd>
-                <dt>PDD hash</dt><dd><code>{p.pddHash.slice(0, 26)}…</code></dd>
-                <dt>Boundary hash</dt><dd><code>{p.polygonHash.slice(0, 26)}…</code></dd>
+                <dt>PDD hash</dt><dd><code>{p.pddHash.slice(0, 24)}…</code></dd>
+                <dt>Boundary hash</dt><dd><code>{p.polygonHash.slice(0, 24)}…</code></dd>
+                <dt>Status</dt><dd>{STATUS_LABELS[Number(p.status)]}</dd>
               </dl>
-              <figure style={{ margin: 0, flex: "0 0 auto" }}>
+              <figure style={{ margin: 0 }}>
                 {snap ? (
-                  <img
-                    src={snap}
-                    alt="Sentinel-2 satellite view of the project area"
-                    style={{ width: 260, height: "auto", borderRadius: "10px", border: "1px solid var(--border)" }}
-                  />
+                  <img src={snap} alt="Sentinel-2 satellite view of the project area" className="snapshot" />
                 ) : (
-                  <div style={{ width: 260, height: 180, borderRadius: 10, border: "1px solid var(--border)",
-                    display: "grid", placeItems: "center", color: "var(--faint)", fontSize: "0.8rem" }}>
-                    {snapLoading ? "Loading satellite view…" : "No satellite view"}
-                  </div>
+                  <div className="snapshot-ph">{snapLoading ? "Loading satellite view…" : "No satellite view"}</div>
                 )}
-                <figcaption className="faint" style={{ marginTop: "0.35rem", textAlign: "center" }}>
-                  Sentinel-2 · boundary in red
+                <figcaption className="faint" style={{ marginTop: "0.4rem", textAlign: "center" }}>
+                  Sentinel-2 · project boundary in red
                 </figcaption>
               </figure>
             </div>

@@ -62,20 +62,22 @@ pre { font-family: var(--mono); font-size: 0.8rem; }
 
 .topbar {
   position: sticky; top: 0; z-index: 30;
-  display: flex; align-items: center; gap: 1.25rem;
-  padding: 0.85rem 0; margin-bottom: 1.5rem;
-  background: rgba(10, 14, 19, 0.8);
-  backdrop-filter: blur(10px);
+  display: flex; align-items: center; gap: 1rem 1.25rem; flex-wrap: wrap;
+  padding: 0.7rem 0; margin-bottom: 1.75rem;
+  background: rgba(10, 14, 19, 0.85);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
-.brand { display: flex; align-items: center; gap: 0.6rem; font-weight: 700; font-size: 1.05rem; }
+.brand { display: flex; align-items: center; gap: 0.55rem; flex-shrink: 0; }
 .brand .logo {
-  width: 30px; height: 30px; border-radius: 8px;
+  width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
   background: linear-gradient(135deg, var(--brand), var(--brand-700));
-  display: grid; place-items: center; color: #04130c; font-size: 1rem;
-  box-shadow: 0 4px 14px -4px rgba(16, 185, 129, 0.6);
+  display: grid; place-items: center;
+  box-shadow: 0 4px 14px -4px rgba(16, 185, 129, 0.55);
 }
-.brand small { display: block; font-weight: 400; font-size: 0.68rem; color: var(--muted); letter-spacing: 0.02em; }
+.brand .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand .name { font-weight: 700; font-size: 1.04rem; white-space: nowrap; }
+.brand small { font-weight: 400; font-size: 0.66rem; color: var(--muted); white-space: nowrap; }
 
 nav.tabs { display: flex; gap: 0.25rem; }
 nav.tabs a {
@@ -151,9 +153,17 @@ textarea { font-family: var(--mono); font-size: 0.8rem; }
 .faint { color: var(--faint); font-size: 0.8rem; }
 
 /* Key-value rows */
-.kv { display: grid; grid-template-columns: 130px 1fr; gap: 0.35rem 1rem; align-items: baseline; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 0.55rem 1rem;
+  align-items: baseline; align-content: start; margin: 0; }
 .kv dt { color: var(--muted); font-size: 0.82rem; }
 .kv dd { margin: 0; }
+
+/* project header: details + satellite snapshot */
+.project-grid { display: grid; grid-template-columns: 1fr 280px; gap: 1.5rem; align-items: start; margin-top: 1rem; }
+@media (max-width: 720px) { .project-grid { grid-template-columns: 1fr; } }
+.snapshot { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; aspect-ratio: 1; object-fit: cover; }
+.snapshot-ph { width: 100%; aspect-ratio: 1; border-radius: 10px; border: 1px dashed var(--border);
+  display: grid; place-items: center; color: var(--faint); font-size: 0.8rem; }
 
 /* ---------- Badges / status ---------- */
 .grade-badge {

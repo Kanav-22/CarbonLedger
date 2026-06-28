@@ -37,8 +37,16 @@ export function App() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          <span className="logo">◢</span>
-          <span>Carbon Ledger<small>Physically-grounded credit verification</small></span>
+          <span className="logo">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#04130c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 2C7 7 7 14 12 22C17 14 17 7 12 2Z" />
+              <path d="M12 8C12 8 9.5 11 12 16" />
+            </svg>
+          </span>
+          <span className="brand-text">
+            <span className="name">Carbon Ledger</span>
+            <small>Physically-grounded credit verification</small>
+          </span>
         </div>
         <nav className="tabs">
           <NavLink to="/" end>Explorer</NavLink>
