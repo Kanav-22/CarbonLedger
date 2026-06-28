@@ -1,5 +1,5 @@
 import { useAccount, useReadContracts } from "wagmi";
-import { CONTRACTS, ROLE_IDS } from "./contracts";
+import { CONTRACTS, ROLE_IDS, CHAIN_ID } from "./contracts";
 
 export type RoleKey = keyof typeof ROLE_IDS;
 
@@ -24,6 +24,7 @@ export function useRoles(): Roles {
       abi: CONTRACTS.RoleManager.abi,
       functionName: "hasRole",
       args: [ROLE_IDS[role], address ?? "0x0000000000000000000000000000000000000000"],
+      chainId: CHAIN_ID,
     })),
     query: { enabled: Boolean(address) },
   });

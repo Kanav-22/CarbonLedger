@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useReadContract } from "wagmi";
-import { CONTRACTS, STATUS_LABELS } from "../lib/contracts";
+import { CONTRACTS, STATUS_LABELS, CHAIN_ID } from "../lib/contracts";
 import { ReportView, OnChainReport } from "../components/ReportView";
 
 export function Public() {
@@ -10,12 +10,14 @@ export function Public() {
   const { data: nextId } = useReadContract({
     ...CONTRACTS.ProjectRegistry,
     functionName: "nextProjectId",
+    chainId: CHAIN_ID,
   });
 
   const { data: project, error: projectError } = useReadContract({
     ...CONTRACTS.ProjectRegistry,
     functionName: "getProject",
     args: [id],
+    chainId: CHAIN_ID,
     query: { enabled: id > 0n },
   });
 
@@ -23,6 +25,7 @@ export function Public() {
     ...CONTRACTS.VerificationRegistry,
     functionName: "hasVerification",
     args: [id],
+    chainId: CHAIN_ID,
     query: { enabled: id > 0n },
   });
 
@@ -30,6 +33,7 @@ export function Public() {
     ...CONTRACTS.VerificationRegistry,
     functionName: "getLatest",
     args: [id],
+    chainId: CHAIN_ID,
     query: { enabled: id > 0n && Boolean(hasVerif) },
   });
 

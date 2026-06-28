@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useWriteContract, usePublicClient } from "wagmi";
-import { CONTRACTS } from "../lib/contracts";
+import { CONTRACTS, CHAIN_ID } from "../lib/contracts";
 import { resolveProject, ingestPdf, serviceHealthy } from "../lib/service";
 
 const EvidenceType = { PDD: 0, Polygon: 1 };
@@ -41,6 +41,7 @@ export function Developer() {
       ...CONTRACTS.ProjectRegistry,
       functionName: "registerProject",
       args: [h.registryRef, h.pddHash, h.polygonHash],
+      chainId: CHAIN_ID,
     });
     await publicClient!.waitForTransactionReceipt({ hash });
 
@@ -49,12 +50,14 @@ export function Developer() {
       ...CONTRACTS.EvidenceRegistry,
       functionName: "addEvidence",
       args: [projectId, EvidenceType.PDD, h.pddHash, "ipfs://pdd"],
+      chainId: CHAIN_ID,
     });
     await publicClient!.waitForTransactionReceipt({ hash });
     hash = await writeContractAsync({
       ...CONTRACTS.EvidenceRegistry,
       functionName: "addEvidence",
       args: [projectId, EvidenceType.Polygon, h.polygonHash, "ipfs://polygon"],
+      chainId: CHAIN_ID,
     });
     await publicClient!.waitForTransactionReceipt({ hash });
 
@@ -63,6 +66,7 @@ export function Developer() {
       ...CONTRACTS.VerificationOracle,
       functionName: "requestVerification",
       args: [projectId, h.bundleHash],
+      chainId: CHAIN_ID,
     });
     await publicClient!.waitForTransactionReceipt({ hash });
     log(`Done. Open the Explorer at Project ID ${projectId} for the verdict.`);
