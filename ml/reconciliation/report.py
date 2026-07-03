@@ -98,6 +98,12 @@ def to_markdown(report: DiscrepancyReport) -> str:
         "contested in the literature (cf. West et al. 2023 and its rebuttal). They bound "
         "over-crediting, not additionality per se._",
     ]
+
+    from ml.reconciliation.explain import counterfactuals
+    cfs = counterfactuals(report)
+    if cfs:
+        lines += ["", "**What would change the grade:**"] + [f"- {c}" for c in cfs]
+
     return "\n".join(lines)
 
 

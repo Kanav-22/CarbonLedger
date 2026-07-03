@@ -1,0 +1,189 @@
+[
+  {
+    "country": "Peru",
+    "west_id": "1882",
+    "vcs_id": "1882",
+    "resource_name": "REDD+ PROJECT IN THE ALTO HUAYABAMBA CONSERVATION CONCESSION (CCAH)",
+    "area_ha": 0.0,
+    "crediting_period_start": 0,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Peru",
+    "west_id": "2278",
+    "vcs_id": "2278",
+    "resource_name": "The Jaguar Amazon REDD+ Project",
+    "area_ha": 0.0,
+    "crediting_period_start": 0,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Peru",
+    "west_id": "1067",
+    "vcs_id": "1067",
+    "resource_name": "Reduction of deforestation and degradation in Tambopata National Reserve and Bahuaja-Sonene National Park within the area of Madre de Dios region \u2013Peru",
+    "area_ha": 299970.0,
+    "crediting_period_start": 2010,
+    "total_claimed_credits": 457750.25,
+    "estimated_annual_er_tco2": 457750.25,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Peru",
+    "west_id": "958",
+    "vcs_id": "958",
+    "resource_name": "BIOCORREDOR MARTIN SAGRADO REDD+ PROJECT",
+    "area_ha": 295654.0,
+    "crediting_period_start": 2010,
+    "total_claimed_credits": 8788871.0,
+    "estimated_annual_er_tco2": 219722.0,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Peru",
+    "west_id": "944",
+    "vcs_id": "944",
+    "resource_name": "Alto Mayo Conservation Initiative",
+    "area_ha": 182000.0,
+    "crediting_period_start": 2008,
+    "total_claimed_credits": 5151160.0,
+    "estimated_annual_er_tco2": 515116.0,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Peru",
+    "west_id": "844",
+    "vcs_id": "844",
+    "resource_name": "Madre de Dios Amazon REDD+ Project",
+    "area_ha": 0.0,
+    "crediting_period_start": 2009,
+    "total_claimed_credits": 25072135.0,
+    "estimated_annual_er_tco2": 659793.0,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Colombia",
+    "west_id": "1400",
+    "vcs_id": "1400",
+    "resource_name": "Concosta REDD+ Project",
+    "area_ha": 20000.0,
+    "crediting_period_start": 2013,
+    "total_claimed_credits": 60000.0,
+    "estimated_annual_er_tco2": 2000.0,
+    "claimed_baseline_deforestation_rate": 0.04
+  },
+  {
+    "country": "Colombia",
+    "west_id": "1566",
+    "vcs_id": "1566",
+    "resource_name": "REDD+ Project Resguardo Indigena Unificado Selva de Mataven (RIU SM)",
+    "area_ha": 0.0,
+    "crediting_period_start": 2013,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": 0.009597
+  },
+  {
+    "country": "Colombia",
+    "west_id": "1396",
+    "vcs_id": "1396",
+    "resource_name": "Rio Pepe y ACABA REDD+ Project",
+    "area_ha": 0.0,
+    "crediting_period_start": 2014,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Colombia",
+    "west_id": "1395",
+    "vcs_id": "1395",
+    "resource_name": "Bajo Calima y Bah\u00eda M\u00e1laga (BCBM) REDD+ Project",
+    "area_ha": 50000.0,
+    "crediting_period_start": 2013,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": 0.01098
+  },
+  {
+    "country": "Colombia",
+    "west_id": "1392",
+    "vcs_id": "1392",
+    "resource_name": "Cajambre REDD+ Project",
+    "area_ha": 30000.0,
+    "crediting_period_start": 2013,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": 0.0246
+  },
+  {
+    "country": "Cambodia",
+    "west_id": "904",
+    "vcs_id": "904",
+    "resource_name": "Reduced Emissions from Deforestation and Degradation in Community Forests \u2013 Oddar Meanchey, Cambodia",
+    "area_ha": 63831.0,
+    "crediting_period_start": 2008,
+    "total_claimed_credits": 6143767.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Cambodia",
+    "west_id": "1650",
+    "vcs_id": "1650",
+    "resource_name": "Reduced Emissions from Deforestation and Degradation in Keo Seima Wildlife Sanctuary",
+    "area_ha": 166983.0,
+    "crediting_period_start": 2009,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "DRC",
+    "west_id": "1359",
+    "vcs_id": "1359",
+    "resource_name": "Isangi REDD+ Project",
+    "area_ha": 23500.0,
+    "crediting_period_start": 2009,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Tanzania",
+    "west_id": "1325",
+    "vcs_id": "1325",
+    "resource_name": "Village Climate Solutions",
+    "area_ha": 5400.0,
+    "crediting_period_start": 2010,
+    "total_claimed_credits": 0.0,
+    "estimated_annual_er_tco2": null,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Tanzania",
+    "west_id": "1900",
+    "vcs_id": "1900",
+    "resource_name": "Makame Savannah REDD",
+    "area_ha": 104065.0,
+    "crediting_period_start": 2016,
+    "total_claimed_credits": 136411.0,
+    "estimated_annual_er_tco2": 136411.0,
+    "claimed_baseline_deforestation_rate": null
+  },
+  {
+    "country": "Tanzania",
+    "west_id": "1897",
+    "vcs_id": "1897",
+    "resource_name": "Ntakata Mountains REDD",
+    "area_ha": 51464.0,
+    "crediting_period_start": 2017,
+    "total_claimed_credits": 4202000.0,
+    "estimated_annual_er_tco2": 420200.0,
+    "claimed_baseline_deforestation_rate": null
+  }
+]

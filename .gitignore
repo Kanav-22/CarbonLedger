@@ -33,15 +33,34 @@ datasets/eurosat/
 datasets/**/*.tif
 datasets/**/*.tiff
 datasets/**/*.zip
+datasets/**/*.7z
 datasets/**/*.pdf
 datasets/gee_cache/
+datasets/labels_west_et_al/raw/
+datasets/pdds/west/*.txt
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
+
+# LaTeX build artifacts (keep paper.pdf + sources)
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.synctex.gz
 
 # OS / editors
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
+
+# zkML generated artifacts (keys/proofs/SRS)
+ml/zkml/*.key
+ml/zkml/*.compiled
+ml/zkml/proof.json
+ml/zkml/witness.json
+ml/zkml/run.log
+ml/zkml/*.onnx

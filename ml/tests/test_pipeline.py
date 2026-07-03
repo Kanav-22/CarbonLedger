@@ -49,6 +49,8 @@ def test_pipeline_flags_greenacres():
         polygon_geojson=polygon,
         claim_source=claim,
         observations=observations,
+        provider_a="mock",
+        provider_b="mock",
     )
 
     # Over-credited -> high grade (3=C,4=D,5=Rejected)
@@ -87,5 +89,7 @@ def test_pipeline_passes_clean_project():
         polygon_geojson=polygon,
         claim_source=claim,
         observations=observations,
+        provider_a="mock",
+        provider_b="mock",
     )
     assert result.grade == 1, result.report_markdown  # Grade A

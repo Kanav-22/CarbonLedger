@@ -1,0 +1,1002 @@
+%% CarbonLedger --- IEEE conference paper (IEEEtran).
+%% Compile with pdfLaTeX:  pdflatex paper -> bibtex paper -> pdflatex paper x2
+%% (or upload the paper/ folder to Overleaf and press Recompile).
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,backgrounds,calc}
+
+\graphicspath{{figures/}}
+
+% Compact list/table helpers
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+\title{CarbonLedger: A Claim-versus-Satellite\\
+Reconciliation Layer for Verifiable On-Chain Carbon Credits}
+
+\author{
+\IEEEauthorblockN{1\textsuperscript{st} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)} \\
+City, Country \\
+email address or ORCID}
+\and
+\IEEEauthorblockN{2\textsuperscript{nd} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)} \\
+City, Country \\
+email address or ORCID}
+\and
+\IEEEauthorblockN{3\textsuperscript{rd} Given Name Surname}
+\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
+\textit{name of organization (of Aff.)} \\
+City, Country \\
+email address or ORCID}}
+
+\maketitle
+
+\begin{abstract}
+Voluntary carbon markets carry a conflict of interest at their core. The project
+developer who profits from a credit is also the party that supplies the evidence
+used to certify it, and the certification itself is delegated to validation bodies
+the developer pays. Recent peer-reviewed work has shown where this leads:
+nature-based projects are systematically over-credited, and most REDD+ projects
+have issued far more credits than the deforestation they actually prevented. We
+present \emph{CarbonLedger}, a verification layer that separates \emph{what a
+project claims} from \emph{what the planet shows}. Two evidence models do the
+measuring. A document model extracts the claimed facts from the official Project
+Design Document (PDD), and a satellite model measures the forest actually standing
+over the authoritative project boundary. Their outputs feed a \emph{reconciliation
+layer} that produces an interpretable, field-by-field discrepancy report instead of
+a single opaque fraud score. Its headline numbers (area delta, baseline-threat
+overstatement, credit inflation, avoided-deforestation shortfall) are the same
+quantities the carbon-market literature uses to expose over-crediting. A
+smart-contract trust bridge then records each verdict on-chain, bound to the model
+weights and the evidence that produced it, and \emph{gates} credit issuance:
+credits are minted only when reality permits, and the volume is automatically
+capped to the satellite-supported level, with lifecycle tracking
+(issue/transfer/retire) and reversal monitoring after issuance. Our evaluation uses
+\emph{real} data. We take the $17$ REDD+ projects for which West \emph{et al.}
+published per-project synthetic-control verdicts (the complete set), with their real
+issued-credit volumes and real PDDs, drawn from a replication archive of
+$652{,}300$ polygon-year observations across six countries. Reconstructing the
+counterfactual with a per-project synthetic control, the pipeline reaches
+\textbf{precision $1.00$ (Wilson $[0.76,1.00]$), recall $0.75$ $[0.51,0.90]$, F1
+$0.86$ $[0.69,0.97]$}, with a rank correlation of $0.70$ $[0.31,0.90]$ between its
+credit-inflation estimate and West's severity; an ablation shows the synthetic
+control drives the recall gain ($0.50\!\rightarrow\!0.75$), and a no-transformer rule
+baseline reaches only F1 $0.22$. We are explicit that, in this benchmark, the Hansen
+forest-change layer, the registry credit figures, and the synthetic-control
+counterfactual do the heavy lifting, while the vision and document transformers are
+supporting, growing components. Unlike carbon-rating agencies that publish an
+advisory score, CarbonLedger binds its verdict to issuance on a public
+ledger---minting or blocking actual credits. Every project it flags was
+independently found over-credited; the ones it lets through are the \emph{least}
+over-credited, surfaced as caution rather than hard-rejected. The result is an
+auditable, governable bridge between physical observation and the financial
+instrument it underwrites, not a black-box detector.
+\end{abstract}
+
+\begin{IEEEkeywords}
+carbon credits, REDD+, remote sensing, vision transformers, document understanding,
+blockchain, smart contracts, oracles, verification, environmental monitoring.
+\end{IEEEkeywords}
+
+\section{Introduction}
+A carbon credit is a financial claim: it asserts that one tonne of
+CO\textsubscript{2}-equivalent was kept out of the atmosphere. For nature-based
+credits, chiefly avoided deforestation under the REDD+ framework, that claim is
+counterfactual. It says a forest would have been cleared had the project not
+existed. The process used to establish such a claim today has a conflict of
+interest built into it. The project developer writes the Project Design Document
+(PDD) that states the protected area, the assumed baseline deforestation threat,
+and the resulting credit volume; a validation/verification body (VVB), paid by that
+same developer, certifies it; and a registry issues the credits. In effect, the
+developer supplies the evidence used to judge the developer.
+
+The consequences are by now well documented. West \emph{et al.}~\cite{west2023}
+applied synthetic-control analysis to a large set of tropical-forest projects and
+found that the great majority avoided far less deforestation than they had been
+credited for; Badgley \emph{et al.}~\cite{badgley2022} reported systematic
+over-crediting in a compliance program. The usual failure mode is rarely outright
+fabrication of the protected forest, since that is visible from space. It is
+\emph{over-statement of the baseline threat}. By assuming an aggressive
+counterfactual deforestation rate, a project inflates its avoided emissions, and
+with them its credits, even when little of the forest was ever under real threat.
+
+The missing piece, we argue, is an \emph{independent, physically grounded, and
+auditable} check that sits between the claim and the credit. Such a check needs
+three things: it should draw on evidence the developer cannot choose, it should be
+interpretable rather than a single score, and it should be anchored to a
+tamper-evident public ledger so that buyers, regulators, and watchdogs can contest
+it. \emph{CarbonLedger} is our realisation of this, and its contributions are:
+
+\begin{itemize}
+\item A \textbf{two-model evidence architecture} that keeps the \emph{claimed}
+facts (a document/NLP model over the official PDD, ``modality B'') apart from the
+\emph{observed} reality (a satellite model over the authoritative boundary,
+``modality A''). Cross-checking developer claims against independent satellite
+evidence is not itself novel---carbon-rating agencies (Sylvera, BeZero, Renoster,
+Calyx Global) have done so since 2019--2022---so we treat this separation as a sound
+design choice, not our contribution. What is new is what the check is bound to
+(below).
+\item A \textbf{transparent reconciliation layer}, our central contribution. It
+compares claimed against observed field by field and emits an interpretable
+discrepancy report whose scalars map directly onto the over-crediting quantities used
+in the scientific literature. Nothing in this layer is learned or hidden; its
+thresholds are explicit and, as we show with a sensitivity sweep, governable rather
+than knife-edge. Every graded verdict carries a \emph{counterfactual explanation}
+(the minimal change that would alter the grade) and its headline metrics are reported
+with confidence intervals.
+\item An \textbf{on-chain trust bridge} that records each verdict bound to the
+model weights and input evidence (a reproducibility and provenance commitment),
+\emph{gates} issuance by grade, and \emph{caps} minted volume at the
+satellite-supported level, with lifecycle and reversal monitoring. This is the
+distinction from existing carbon raters: they publish an \emph{advisory} score,
+whereas our verdict \emph{changes how many credits exist}. An optional zkML proof of
+the grading step and a confidential-computing path for proprietary evidence models
+are wired through this bridge.
+\item A \textbf{real-data evaluation with a synthetic-control counterfactual} on
+$17$ Verra REDD+ projects (the complete set West \emph{et al.}~\cite{west2023}
+labelled), using real issued-credit volumes, real PDDs, and a per-project synthetic
+control over West's matched controls. We report precision/recall/F1 \emph{with
+confidence intervals}, an ablation isolating the counterfactual, a no-transformer
+rule baseline, a threshold-sensitivity sweep, and Abadie placebo inference on the
+synthetic control. We are candid that the benchmark reuses West's donor pools, so it
+automates West's method rather than independently rediscovering it.
+\end{itemize}
+
+One stance runs through the whole design. The system is assertive about
+\emph{directly observable} facts (does the claimed forest exist? does its area
+match? is it still standing?) and cautious about additionality, which rests on a
+counterfactual nobody can observe. Additionality-dependent metrics are reported and
+can pull a grade down to ``caution,'' but on their own they never force a hard
+rejection.
+
+\section{Background and Related Work}
+
+\subsection{Over-crediting in voluntary carbon markets}
+The economics of an avoided-deforestation credit come down to one difference: the
+gap between a \emph{baseline} (counterfactual) deforestation rate and the
+\emph{observed} rate inside the project, multiplied by the forest area and its
+carbon density. Every factor here can be used to over-credit, but the baseline is
+the one that draws the most argument. It cannot be observed, and under older
+methodologies it was often chosen by the developer. West
+\emph{et al.}~\cite{west2023} estimated project-level counterfactuals with synthetic
+controls and matched buffers, and concluded that issued credits substantially
+exceeded avoided emissions for most of the projects they studied. CarbonLedger does
+not try to settle the additionality debate. It pins down the \emph{observable} side
+of the ledger and puts bounds on the contestable side.
+
+\subsection{Earth observation for forest monitoring}
+Measuring forests globally and repeatedly is now practical. The Hansen Global
+Forest Change product~\cite{hansen2013} supplies annual tree-cover and loss layers,
+the Copernicus Sentinel-2 mission provides $10$\,m multispectral imagery, and Google
+Earth Engine~\cite{gorelick2017} puts planetary-scale analysis within reach. For
+learned land-cover classification, the EuroSAT benchmark~\cite{helber2019eurosat} of
+Sentinel-2 tiles is a common testbed, and vision transformers
+(ViT~\cite{dosovitskiy2021vit}, the data-efficient DeiT~\cite{touvron2021deit}) make
+strong, compact backbones. Geospatial foundation models such as
+Prithvi~\cite{prithvi2023} offer a natural upgrade path.
+
+\subsection{Document understanding and blockchain provenance}
+Transformer language models~\cite{vaswani2017attention} now pull structured fields
+out of semi-structured documents reliably. We use a local Qwen2.5
+model~\cite{qwen2024} for PDD extraction, which lets the pipeline run offline and
+privately. On the settlement side, public ledgers~\cite{nakamoto2008} and
+multi-token standards (ERC-1155~\cite{erc1155}) provide a tamper-evident substrate
+for credit lifecycles. The hard part is the \emph{oracle}: importing an off-chain
+computation in a way others can trust. Decentralized oracle
+networks~\cite{chainlink2021} and zero-knowledge ML~\cite{guan2024zkml} point toward
+dropping the trusted relayer altogether, and our trust bridge is built for that
+direction (M-of-N attestation today, with an optional proof-verifier interface for
+zkML).
+
+\subsection{Carbon rating agencies and digital MRV}
+An industry already cross-checks developer claims against independent measurement.
+Rating agencies---Sylvera, BeZero Carbon, Renoster, and Calyx
+Global~\cite{sylvera,bezero,calyxglobal}---score the integrity of individual projects
+using satellite analysis, published methodologies, and their own baselines, and have
+done so since roughly $2019$--$2022$. In parallel, digital measurement--reporting--
+verification (dMRV) and on-chain registry efforts---Pachama, Open Forest Protocol,
+Space Intelligence, and tokenisation layers such as Toucan and
+Regen~\cite{pachama,openforestprotocol,toucan}---bring remote sensing and blockchain
+to carbon accounting. We do not claim to be first to compare claims against
+satellite reality, nor first to put carbon on a ledger. The gap we address is that
+these outputs are \emph{advisory}: a rating or a dashboard that a buyer may heed or
+ignore. Our narrower, enforceable claim is that the verdict should \emph{gate
+issuance}---minting or blocking the credits themselves---through an interpretable,
+uncertainty-quantified reconciliation bound on-chain to the exact model and evidence
+that produced it.
+
+\subsection{Positioning}
+Against that backdrop, CarbonLedger differs on three counts. The evidence it judges
+by is \emph{not} developer-supplied; its output is an \emph{interpretable per-field
+report} (with confidence intervals and per-grade counterfactual explanations) lined
+up with the literature's over-crediting metrics; and its verdict is \emph{bound to
+issuance} on a public ledger, so it changes how many credits exist rather than just
+annotating them.
+
+\section{System Overview}
+Fig.~\ref{fig:usecase} shows the actors. One design rule governs everything:
+\emph{the developer never supplies the evidence used to judge them}. The developer
+submits only a registry project ID. From there the system fetches the official PDD
+and the authoritative boundary, draws imagery from a neutral provider, and binds the
+verdict to the model and inputs that produced it. Fig.~\ref{fig:arch} shows the
+end-to-end pipeline.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{usecase.png}
+\caption{Use-case view. Seven actors interact with the system; the AI service and
+relayer run the two-model evidence pipeline, while the registry/boundary database and
+Earth Engine supply authoritative inputs the developer cannot alter.}
+\label{fig:usecase}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  node distance=6mm and 9mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=4pt, fill=blue!6},
+  data/.style={draw, align=center, minimum height=9mm, inner sep=4pt, fill=gray!12, trapezium, trapezium left angle=70, trapezium right angle=110},
+  chain/.style={draw, rounded corners=2pt, align=center, minimum height=9mm, inner sep=4pt, fill=green!8},
+  arr/.style={-{Latex[length=2mm]}, thick}
+]
+% external inputs
+\node[data] (reg) {Registry\\(PDD)};
+\node[data, below=of reg] (bnd) {Boundary DB\\(GeoJSON)};
+\node[data, below=of bnd] (sat) {Sentinel-2 /\\Hansen (GEE)};
+
+% models
+\node[box, right=14mm of reg] (B) {Modality B\\Document model\\(Qwen2.5)};
+\node[box, right=14mm of sat] (A) {Modality A\\Vision model\\(DeiT / Hansen)};
+
+\node[box, fill=orange!12, right=16mm of $(B)!0.5!(A)$] (rec) {\textbf{Reconciliation}\\claimed vs.\ observed\\(field by field)};
+
+\node[box, fill=orange!18, right=12mm of rec] (rep) {Discrepancy\\report + grade};
+
+% chain
+\node[chain, right=12mm of rep, yshift=8mm] (oracle) {Verification\\Oracle\\(M-of-N)};
+\node[chain, below=8mm of oracle] (gate) {Issuance\\Gate (cap)};
+\node[chain, below=8mm of gate] (token) {ERC-1155\\credit + monitor};
+
+\draw[arr] (reg) -- (B) node[midway,above,font=\scriptsize]{claimed};
+\draw[arr] (bnd.east) -- ([yshift=-2mm]B.west);
+\draw[arr] (sat) -- (A) node[midway,above,font=\scriptsize]{observed};
+\draw[arr] (bnd.east) -- ([yshift=2mm]A.west);
+\draw[arr] (B) -- (rec);
+\draw[arr] (A) -- (rec);
+\draw[arr] (rec) -- (rep);
+\draw[arr] (rep) -- (oracle) node[midway,above,font=\scriptsize]{signed verdict};
+\draw[arr] (oracle) -- (gate);
+\draw[arr] (gate) -- (token);
+\begin{scope}[on background layer]
+  \node[draw, dashed, rounded corners, fit=(B)(A)(rec)(rep), inner sep=6pt, label=above:{Off-chain AI verification service + relayer}] {};
+  \node[draw, dashed, rounded corners, fit=(oracle)(gate)(token), inner sep=6pt, label=above:{On-chain trust bridge}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{System architecture. Authoritative, non-developer-supplied inputs (left)
+feed two independent transformer models. The reconciliation layer compares their
+outputs field by field into an interpretable graded report, which the relayer submits
+to the on-chain trust bridge; the bridge gates and caps issuance and monitors for
+reversal.}
+\label{fig:arch}
+\end{figure*}
+
+\section{Evidence Models: Document and Satellite}
+
+\subsection{Modality B --- the claimed facts (document model)}
+Modality B reads the PDD and returns a structured \code{ClaimedFields} record: the
+registry reference, the project type (REDD+/ARR/IFM), the protected area $A_{c}$
+(ha), the crediting-period start (baseline year), the total claimed credits $C_{c}$
+(tCO\textsubscript{2}e), the claimed baseline deforestation rate $r_{c}$ (fraction
+per year), and a location centroid. Extraction runs a local Qwen2.5
+model~\cite{qwen2024} under a strict-JSON schema prompt. Long PDDs are narrowed to
+the sections that carry the claim fields, the model's output is normalised and
+validated (for example, ``$4\%$/yr'' becomes $0.04$), and coordinates are back-filled
+by a strict regular-expression scan that insists on explicit degree notation, so a
+section number or a street address is never mistaken for a coordinate. A provider
+abstraction lets the same interface run either a deterministic mock (for tests) or
+the live model.
+
+\subsection{Modality A --- the observed reality (vision/EO model)}
+Modality A measures the same polygon and time window from neutral data and returns
+\code{ObservedMetrics}: geometric area (computed exactly from the boundary), forest
+area now and at baseline, deforestation since baseline, a regional reference
+deforestation rate taken from a surrounding buffer, an
+above-ground-biomass-to-CO\textsubscript{2} proxy, years elapsed, and a cloud
+fraction. Three providers implement this interface. A \emph{mock} provider still
+computes the geometric area exactly. A \emph{Hansen/Earth Engine}
+provider~\cite{hansen2013,gorelick2017} derives forest masks at a $30\%$ canopy
+threshold, computes baseline, now, and loss areas over the polygon, and estimates
+the reference rate over a $20$\,km buffer. A \emph{ViT} provider runs a vision
+transformer on a real Sentinel-2 RGB tile for the \emph{current} forest fraction
+while Hansen supplies the temporal change. The ViT is a
+DeiT-tiny~\cite{touvron2021deit} fine-tuned on EuroSAT~\cite{helber2019eurosat}
+(Section~\ref{sec:eval}). We are explicit that in the multi-year West benchmark the
+\emph{temporal} signal that decides over-crediting comes from Hansen, so the vision
+transformer is central to present-state observation but supporting in that test;
+strengthening it into the deciding temporal model (via a geospatial foundation model,
+Section~\ref{sec:future}) is ongoing work. Geometric area is computed
+with a dependency-free geodesic shoelace accurate to within $0.1\%$ at project scale,
+so even the mock provider runs a real check of claimed area against geometry.
+Fig.~\ref{fig:eurosat} shows representative training tiles, and Fig.~\ref{fig:s2} a
+live composite over a real project boundary.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{eurosat_tiles.png}
+\caption{Real EuroSAT Sentinel-2 RGB tiles used to fine-tune the modality-A vision
+transformer. The \emph{Forest} class (top-left) is the positive class for forest-cover
+estimation; the model attains $97.5\%$ test accuracy (Section~\ref{sec:eval}).}
+\label{fig:eurosat}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\columnwidth]{sentinel2_snapshot.png}
+\caption{Live Sentinel-2 true-colour median composite (2023--2024, Earth Engine) over
+the authoritative boundary (red) of project VCS-844, Kalimantan. The same imagery the
+verifier uses is shown to auditors and the public, making the ``observed'' side of the
+ledger inspectable rather than asserted.}
+\label{fig:s2}
+\end{figure}
+
+\section{The Reconciliation Layer}
+\label{sec:recon}
+The reconciliation layer is where the real work happens. Given \code{ClaimedFields}
+and \code{ObservedMetrics} for the same project, it computes a list of interpretable
+\code{FieldDiscrepancy} entries. Every quantity is derived openly from the two model
+outputs, and nothing here is learned. Let $\epsilon$ be a small constant, and let
+observed forest, baseline forest, deforestation-since-baseline, geometric area,
+regional reference rate, high biomass, and elapsed years be
+$F_o, F_b, D, A_g, r_R, B_H, Y$ respectively.
+
+\subsection{Directly observable discrepancies}
+\textbf{Area vs.\ geometry} is a pure consistency check: the claimed area is compared
+against the polygon geometry. \textbf{Area vs.\ observed forest} is the reality
+check,
+\begin{equation}
+\delta_{\text{area}} = \frac{A_c - F_o}{\max(A_c,\epsilon)},
+\end{equation}
+and it is positive when the project claims more forest than the satellite sees.
+\textbf{Baseline forest fraction},
+\begin{equation}
+\phi_b = \frac{F_b}{\max(A_g,\epsilon)},
+\end{equation}
+asks whether there was any forest to protect at the start. All of these are reported
+with confidence $1-\text{cloud fraction}$ (geometry gets confidence $1$).
+
+\subsection{Additionality-dependent discrepancies (contested)}
+\textbf{Baseline-threat overstatement} compares the claimed baseline rate against the
+regional reference,
+\begin{equation}
+\tau = \min\!\left(\frac{r_c}{\max(r_R,\epsilon)},\,\rho\right),
+\end{equation}
+subject to a ratio cap $\rho$. The observed actual deforestation rate and the
+observed avoided deforestation are
+\begin{equation}
+r_o = \frac{D}{\max(F_b,\epsilon)\,Y}, \qquad
+H_a = \max(0,\, r_R - r_o)\, F_b\, Y,
+\end{equation}
+and, with a per-hectare carbon density $c = B_H/\max(F_o,\epsilon)$, the
+satellite-implied credits are $C_o = H_a\,c$. The \textbf{credit inflation} is
+\begin{equation}
+\iota = \min\!\left(\frac{C_c}{\max(C_o,\epsilon)},\,\rho\right),
+\end{equation}
+which clamps to $\rho$ when the project shows no measurable benefit (loss at or above
+the regional rate, so $C_o\!\to\!0$). A symmetric \textbf{avoided-deforestation
+shortfall} compares claimed against observed avoided area. We flag these four metrics
+as \emph{assumptions}: each rests on a regional counterfactual that the literature
+contests, and each bounds over-crediting rather than additionality \emph{per se}.
+
+\subsection{Transparent grading}
+\label{sec:grading}
+The grade is a deterministic function of the field deltas, with explicit and
+governable thresholds (Table~\ref{tab:thresholds}). Directly observable failures can
+force a rejection, whereas additionality-dependent signals can only lower the grade
+to a caution. In concrete terms: if $\phi_b$ falls below a minimum (essentially no
+forest in the area), the grade is \textsc{Rejected}; if $\delta_{\text{area}}$
+exceeds the gross-over-claim bound (claimed area roughly double the observed forest),
+the grade is \textsc{D}; otherwise a high $\iota$ or $\tau$ caps the grade at
+\textsc{C}, smaller deviations cap it at \textsc{B}, and a clean match earns
+\textsc{A}. This is the project's stance written into code: assertive on what is
+seen, cautious on what is inferred. The default thresholds
+($\phi_b\!<\!0.20$, $\delta_{\text{area}}\!\ge\!0.50$/$0.30$,
+$\iota,\tau\!\ge\!3.0$) are policy choices, not fitted parameters; the
+sensitivity sweep (Fig.~\ref{fig:sweep}) shows the benchmark's F1 varies by at most
+$\pm0.05$ as they range widely, so the exact values are not load-bearing and a
+regulator may retune them without destabilising the verdict.
+
+\begin{table}[t]
+\caption{Transparent grading thresholds (defaults). Directly observable signals can
+reject; additionality signals are caution-only.}
+\label{tab:thresholds}
+\centering
+\begin{tabular}{@{}llc@{}}
+\toprule
+Signal & Type & Threshold \\
+\midrule
+Baseline forest fraction $\phi_b$ & observable & $<0.20 \Rightarrow$ \textsc{Rej.} \\
+Area delta $\delta_{\text{area}}$ & observable & $\ge0.50 \Rightarrow$ \textsc{D} \\
+Area delta $\delta_{\text{area}}$ & observable & $\ge0.30 \Rightarrow$ \textsc{C} \\
+Credit inflation $\iota$ & assumption & $\ge3.0 \Rightarrow$ \textsc{C} \\
+Threat overstatement $\tau$ & assumption & $\ge3.0 \Rightarrow$ \textsc{C} \\
+$\iota,\tau$ minor / $\delta_{\text{area}}{>}0.12$ & mixed & $\Rightarrow$ \textsc{B} \\
+otherwise & --- & $\Rightarrow$ \textsc{A} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The report}
+The assembled \code{DiscrepancyReport} carries the grade, the per-field rows, a
+plain-language summary, and the headline scalars
+$(\delta_{\text{area}}, \tau, \iota, \text{avoided}, \phi_b, \text{confidence})$.
+Table~\ref{tab:report} sets two cases side by side to make the grading policy
+concrete. In \textbf{Case~A}, an intact forest is paired with a PDD that asserts a
+$4\%$/yr baseline threat. The observable side matches (area $\approx5000$\,ha, forest
+$>90\%$), but the threat is overstated by roughly $13\times$ and the credits inflated
+by roughly $36\times$. Because those are \emph{additionality-dependent}
+(assumption-flagged) signals, they cap the grade at \textbf{\textsc{C} (caution)} and
+never force a rejection, just as Table~\ref{tab:thresholds} specifies, since the
+counterfactual cannot be observed. In \textbf{Case~B}, the claim runs straight into
+\emph{directly observable} evidence: the PDD claims $5000$\,ha of forest but the
+satellite sees $2300$\,ha ($54\%$ short), and that drives a hard \textbf{\textsc{D}}.
+This asymmetry is the point of the design. Observable contradictions can reject;
+contested additionality can only caution. Auditors and the public see the same report
+(Fig.~\ref{fig:ui}), with the assumption-flagged rows marked.
+
+\begin{table}[t]
+\caption{Two reconciliation cases showing the consistent grading policy. Rows marked
+$\dagger$ are additionality-dependent (contested counterfactual) and are \emph{caution-only}.}
+\label{tab:report}
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Field & Claimed & Observed & Direction \\
+\midrule
+\multicolumn{4}{l}{\emph{Case A --- intact forest, inflated baseline}} \\
+Area vs.\ observed forest & $5000$\,ha & $4950$\,ha & match \\
+Baseline forest fraction & --- & $100\%$ & forested \\
+Threat overstatement$^\dagger$ & $4.0\%$/yr & $0.3\%$/yr & $\sim13\times$ over \\
+Credit inflation$^\dagger$ & $1.0$\,Mt & $\approx0$ & $\sim36\times$ over \\
+\multicolumn{4}{c}{$\Rightarrow$ \textbf{Grade C (caution)} --- additionality only} \\
+\midrule
+\multicolumn{4}{l}{\emph{Case B --- forest contradicts the claim}} \\
+Area vs.\ observed forest & $5000$\,ha & $2300$\,ha & $54\%$ short \\
+Baseline forest fraction & --- & $50\%$ & partial \\
+\multicolumn{4}{c}{$\Rightarrow$ \textbf{Grade D} --- directly-observable over-claim} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{On-Chain Trust Bridge and Lifecycle}
+A suite of smart contracts brings the off-chain report on-chain
+(Fig.~\ref{fig:swimlane}, Fig.~\ref{fig:activity}). All ratios and deltas are stored
+as signed fixed-point integers scaled by $10^4$ ($10000\equiv1.0$), so the
+interpretable metrics live fully on-chain without any floating point. The full
+human-readable report stays off-chain (on IPFS), with its SHA-256 anchored on-chain
+for tamper-evidence.
+
+\subsection{Verification oracle (the bridge)}
+\code{VerificationOracle} accepts a verification request that binds a project to an
+\emph{input-bundle hash} (the SHA-256 of the anchored PDD and polygon hashes). One or
+more independent relayers (\code{ORACLE\_ROLE}) each re-run the deterministic
+pipeline and submit an attestation carrying the packed report, the model-weights
+hash, and the recomputed input hash. An attestation is accepted only when three
+conditions hold: the model-weights hash is on the regulator's allow-list, the input
+hash matches the one bound at request time, and an optional proof verifier (a zkML
+hook) accepts. A verdict is \emph{finalised} only once \code{quorum} distinct
+verifiers agree on the same verdict digest (grade $+$ report hash $+$ key metrics $+$
+model hash). No single relayer can push a verdict through, and the design scales
+smoothly from a single trusted relayer ($\text{quorum}=1$) today to M-of-N or zkML
+later.
+
+\subsection{Issuance gate (binding the verdict to money)}
+\code{IssuanceGate} mints credits only when the verdict permits it. Grades A and B
+are auto-approved, grade C (material over-crediting) needs an auditor co-sign, and
+grades D, Rejected, and Pending are blocked. When the report's credit-inflation
+$\iota>1$, the requested amount is scaled \emph{down} by $\iota$:
+\begin{equation}
+\text{issued} = \left\lfloor \text{requested}\cdot \frac{10^4}{\iota_{\text{scaled}}} \right\rfloor,
+\end{equation}
+so reality caps issuance even for a project that clears the grade check. Credits are
+ERC-1155 tokens keyed by project and vintage~\cite{erc1155}, each carrying its grade
+and report hash.
+
+\subsection{Monitoring and reversal}
+\code{MonitoringRegistry} lets the relayer post fresh satellite observations after
+issuance. When observed loss crosses a governable threshold (default $20\%$), the
+credits for the affected vintage are \emph{frozen}: they can no longer be transferred
+or retired. A buyer therefore cannot keep claiming an offset whose forest has since
+been logged. Every step (registration, evidence anchoring, request, verdict,
+issuance, transfer, retirement, reversal) is a public event, which leaves a permanent
+audit trail.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize, node distance=5mm and 7mm,
+  lane/.style={draw, fill=gray!4, minimum height=20mm, align=center},
+  act/.style={draw, rounded corners=2pt, fill=blue!7, align=center, inner sep=3pt, minimum height=8mm, text width=20mm},
+  arr/.style={-{Latex[length=1.8mm]}, thick}
+]
+% lane labels
+\node[rotate=90, font=\small\bfseries] (l1) at (0,3.0) {Developer};
+\node[rotate=90, font=\small\bfseries] (l2) at (0,1.0) {Service+Relayer};
+\node[rotate=90, font=\small\bfseries] (l3) at (0,-1.0) {Oracle/Gate};
+\node[rotate=90, font=\small\bfseries] (l4) at (0,-3.0) {Auditor/Public};
+\draw[gray!40] (0.4,2.0)--(17.5,2.0);
+\draw[gray!40] (0.4,0.0)--(17.5,0.0);
+\draw[gray!40] (0.4,-2.0)--(17.5,-2.0);
+
+\node[act] (a1) at (2.2,3.0) {Submit\\registry ID};
+\node[act] (a2) at (5.0,1.0) {Fetch PDD\\+ boundary};
+\node[act] (a3) at (7.6,1.0) {Run B \& A\\+ reconcile};
+\node[act] (a4) at (10.2,1.0) {Sign \&\\submit verdict};
+\node[act] (a5) at (12.8,-1.0) {Quorum?\\record + bind};
+\node[act] (a6) at (15.4,-1.0) {Gate: cap /\\block issuance};
+\node[act] (a7) at (12.8,-3.0) {Co-sign\\grade C};
+\node[act] (a8) at (15.4,-3.0) {Audit \&\\monitor};
+
+\draw[arr] (a1) -- (a2);
+\draw[arr] (a2) -- (a3);
+\draw[arr] (a3) -- (a4);
+\draw[arr] (a4) -- (a5);
+\draw[arr] (a5) -- (a6);
+\draw[arr] (a5) |- (a7);
+\draw[arr] (a7) -- (a6);
+\draw[arr] (a6) -- (a8);
+\end{tikzpicture}
+\caption{Swim-lane view of one verification. Responsibility crosses lanes exactly
+where trust is re-established: the developer only triggers; the service/relayer
+computes on authoritative inputs; the on-chain oracle/gate enforces; auditors and the
+public verify.}
+\label{fig:swimlane}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\columnwidth]{activity.png}
+\caption{Activity view of one verification through the full credit lifecycle, from
+registry-ID submission to a permanent public audit trail, including the grade gate,
+auditor co-sign for borderline grades, the issuance cap, and reversal-driven
+freezing.}
+\label{fig:activity}
+\end{figure}
+
+\section{Implementation}
+The system is built as four cooperating layers. The \textbf{contracts} layer is
+Solidity ($\ge0.8.24$, OpenZeppelin): role management, the project and evidence
+registries, the verification registry and oracle, the issuance gate, the ERC-1155
+credit token, and the monitoring registry, all deployed and tested with Hardhat. The
+\textbf{ML} layer is deliberately dependency-light Python. Its reconciliation core
+and schemas use only the standard library, so they run and test without the heavy ML
+stack, while modalities A and B add Earth Engine, a Hugging Face DeiT, and
+Ollama/Qwen2.5 behind provider abstractions. A \textbf{FastAPI} service exposes the
+pipeline, and a TypeScript \textbf{relayer} listens for on-chain requests, recomputes
+the input hash from the anchored evidence, runs the pipeline, and submits the signed
+verdict. A role-based \textbf{React/wagmi dApp} provides Developer, Regulator,
+Auditor, Buyer, and Public views; the public report view (Fig.~\ref{fig:ui}) renders
+the field table, the assumption flags, and the provenance commitments (report, model,
+and input hashes, plus the IPFS CID). Determinism is the detail that makes this work:
+the relayer reproduces the on-chain input binding
+(\code{sha256(pddHash \(\Vert\) polygonHash)}) and a stable model-weights commitment,
+so anyone with the same inputs can reproduce the verdict and contest it. The full
+suite ships a Hardhat on-chain and bridge test set together with $11$ Python test
+modules covering reconciliation, the service, ingestion, and both the staged and live
+benchmarks.
+
+\begin{figure}[t]
+\centering
+\fbox{\parbox[c][42mm][c]{0.9\columnwidth}{\centering\itshape
+Public report view (dApp). Renders the grade badge, the claimed-vs-satellite field
+table with ``directly observed'' / ``additionality assumption'' tags, and an
+expandable provenance panel (report, model, and input hashes + IPFS CID).\\[2mm]
+\footnotesize\upshape (Screenshot placeholder --- see \code{paper/figures/README.md}
+for the one-command capture procedure against the running dApp.)}}
+\caption{The interpretable report as shown to auditors and the public. The same
+on-chain scalars that gate issuance are displayed verbatim, with no hidden score.}
+\label{fig:ui}
+\end{figure}
+
+\section{Evaluation}
+\label{sec:eval}
+We evaluate the vision model on its own first, then the full pipeline against
+\emph{real} REDD+ projects that carry independent, published verdicts. The headline
+result is stated plainly: the system catches \emph{directly-observable}
+over-crediting with perfect precision and, by design, does not hard-flag
+\emph{additionality-only} over-crediting. The real benchmark makes that split
+explicit.
+
+\subsection{Modality-A vision model}
+The DeiT-tiny~\cite{touvron2021deit} fine-tuned on EuroSAT~\cite{helber2019eurosat}
+reaches $97.5\%$ test accuracy on the $10$-class land-cover task, and we use its
+\emph{Forest} class to estimate the project's \emph{current} forest fraction. Its
+role is worth stating clearly: the vision transformer supplies the present
+forest-cover estimate, while \emph{temporal} forest loss comes from
+Hansen~\cite{hansen2013} (Section~V). In the real benchmark below, the deciding
+observable signal is multi-year forest loss, so there the ViT supports the verdict
+rather than deciding it. We return to this in Section~\ref{sec:disc}. To make the
+vision model's present-state judgement inspectable, Fig.~\ref{fig:gradcam} shows a
+Grad-CAM saliency map over a real forest tile: the transformer concentrates on the
+textured canopy and de-emphasises the smoother cleared strip.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\columnwidth]{gradcam_forest.png}
+\caption{Grad-CAM for the modality-A vision transformer on a real forest tile (left:
+tile; middle: $14\times14$ saliency; right: overlay). Warm regions drove the
+\emph{Forest} classification. Hooked a few blocks before the head, since at the final
+block only the class token feeds the classifier. This explains a component we are
+strengthening, not the temporal signal that decides the benchmark.}
+\label{fig:gradcam}
+\end{figure}
+
+\subsection{Modality B on real PDDs}
+\label{sec:modb}
+To test the document model on real evidence rather than stubs, we fetched the actual
+Project Design Documents for all $17$ benchmark projects straight from the Verra
+public registry~\cite{verra} ($124$--$457$ pages each; for instance Madre de Dios,
+Alto Mayo, and the Resguardo Ind\'igena project), and ran modality~B
+(Qwen2.5~\cite{qwen2024} via a local runtime) over each one. From these documents the
+extractor recovered the crediting start year for $15/17$ projects, the project area
+for $12/17$, and the projected total credits for $8/17$. \emph{Coverage, however,
+overstates reliability}: scoring the extracted area against the independent archive
+polygon (KML\_ha, $25\%$ tolerance) gives only $29\%$ correct, $41\%$ \emph{wrong}
+(a plausible-looking but incorrect number---the failure mode coverage hides), and
+$29\%$ missing. Part of that disagreement is genuine PDD-versus-archive boundary
+mismatch rather than pure hallucination, but either way the extracted area is not
+trustworthy enough to feed directly as evidence---which is precisely why the benchmark
+anchors on the authoritative boundary and registry-issued volumes rather than on
+extracted fields. As a positive spot check, for Alto Mayo (Peru-944) modality~B read
+$5.15$\,M tCO\textsubscript{2}e of projected credits against $5.28$\,M actually
+issued, having found the right figure inside a $168$-page document. The claimed \emph{baseline deforestation rate} is the hardest field, since
+PDDs bury it as hectares-per-year inside tables and figures. A targeted second pass
+(locate the densest baseline-rate region, prompt the LLM narrowly, convert
+ha/yr$\rightarrow$fraction via the project area, and apply a plausibility cap that
+rejects parse errors) recovers it for $4/17$ (up from $1$). We anchor the benchmark's
+claimed-credit quantity on the authoritative registry-issued volume
+(Section~\ref{sec:westbench}) and use the extracted baseline rate to switch on the
+threat-overstatement signal wherever it is available; broader coverage, through table-
+and figure-aware parsing or a larger model, is future work. The fetched PDDs and
+extracted fields ship with the code.
+
+\subsection{Real-world benchmark: West \emph{et al.} (2023) projects}
+\label{sec:westbench}
+We evaluate on $17$ real REDD+ projects. This is not a convenience sample. It is the
+\emph{complete} set for which West \emph{et al.} published per-project verdicts; their
+own Table~S10~\cite{westpreprint2023} notes that the remaining analysed projects
+``were excluded due to insufficient public information about ex-ante baseline
+deforestation rates,'' so the boundary was set by the source rather than by us.
+\textbf{Ground truth} is West's own Table~S10 (observed, baseline, and
+synthetic-control deforestation, expected versus SC-supported offsets, and a binary
+``significant reduction'' verdict). \textbf{Issued-credit volumes} are real registry
+tallies (West Table~S4, cross-checked against the Berkeley Carbon Trading Project
+database~\cite{berkeley2026}). The \textbf{claimed} fields come from each project's
+real PDD (Section~\ref{sec:modb}). We label a project over-credited when less than
+$50\%$ of its credits are SC-supported.
+
+\textbf{The counterfactual.} The observed side comes from the project's own
+polygon-year deforestation; the hard part is the counterfactual deforestation rate.
+We compute it with a \emph{per-project synthetic control}. The donor pool is the
+project's matched control polygons in West's archive, screened to the $K\!=\!25$
+closest on pre-treatment deforestation trajectory; we then fit convex weights
+($w\!\ge\!0,\sum w\!=\!1$) to minimise pre-treatment outcome error (SLSQP). Avoided
+deforestation is the post-treatment gap between project and synthetic, with
+per-project start years taken from the real PDDs. This estimate tracks West's own
+avoided-deforestation figures (Fig.~\ref{fig:synth}), and the egregious projects
+collapse to $\approx0$ avoided, just as West found.
+
+\textbf{On circularity.} We state plainly what this benchmark is and is not. The donor
+pools, matched controls, and ground-truth labels all come from West's own replication
+archive, and our counterfactual re-implements his synthetic-control method. So the
+result demonstrates that the method can be \emph{automated end to end}---from raw PDF
+and polygon to an on-chain-ready verdict---and reproduces West's answer; it is not an
+independent rediscovery of the fraud. Automating a good method is a useful
+contribution, but the honest reading is ``we reproduced West at scale,'' and
+Section~\ref{sec:future} describes an independent second labelled set to test the
+verdict against non-West ground truth.
+
+\textbf{Results.} With the synthetic control the pipeline reaches \textbf{precision
+$1.00$, recall $0.75$, F1 $0.86$} (confusion
+$\text{TP}=12,\text{FP}=0,\text{FN}=4,\text{TN}=1$; rank correlation between
+credit-inflation and West's severity $=0.70$). Because $n=17$ is small, we report
+$95\%$ intervals: precision Wilson $[0.76,1.00]$, recall $[0.51,0.90]$, F1
+$[0.69,0.97]$, rank correlation $[0.31,0.90]$ ($B=10{,}000$ bootstrap; Wilson for the
+proportions). An \textbf{ablation} pins the cause on the counterfactual: holding
+everything else fixed, swapping the synthetic control for a naive matched-control mean
+drops recall to $0.50$ (Table~\ref{tab:ablation}). A \textbf{no-transformer rule
+baseline}---flag over-crediting when issued credits exceed a trivial regional-rate
+counterfactual---reaches only F1 $0.22$ (recall $0.12$), quantifying how much the
+counterfactual machinery adds over a one-line rule. A \textbf{threshold-sensitivity
+sweep} (Fig.~\ref{fig:sweep}) shows F1 stays in $[0.81,0.90]$ as the grading
+thresholds range widely, so the verdict is governable rather than knife-edge. Abadie
+\textbf{placebo inference} on the per-project synthetic controls is reported for
+transparency: individual placebo $p$-values are mostly non-significant, reflecting
+genuine per-project counterfactual uncertainty, which is why the over-crediting
+verdict rests on the credit-inflation ratio (large and robust) rather than on
+per-project avoided-deforestation significance. The result is sharply structured, and
+that structure is itself the finding:
+\begin{itemize}
+\item \textbf{No false positives, in context.} Every project the pipeline flags ($12$
+of $12$) was independently found over-credited by West. We stress the context: the
+test set contains a single true negative, so there was little opportunity to raise a
+false positive, and the precision interval (Wilson $[0.76,1.00]$) reflects this. The
+claim is ``no false alarms on this set,'' not a guarantee of a low false-positive
+rate at scale.
+\item \textbf{The synthetic control unlocks the additionality cases.} Projects with
+intact forest but no real additionality (Colombia-1566 at $22.3$\,Mt issued,
+Peru-2278, Cambodia-904, DRC-1359) now show $\approx0$ SC-supported credits, which
+gives large credit inflation and grade \textsc{C} (flagged), whereas the naive
+counterfactual had wrongly credited them with avoided deforestation. Note that they
+grade \textsc{C} (caution), not \textsc{D} or \textsc{Rejected}: even here the policy
+never \emph{hard}-rejects on additionality.
+\item \textbf{The misses are the least over-credited.} The $4$ false negatives
+(Peru-944, -1067, -1882, -958) are precisely the projects where West found
+\emph{real} avoided deforestation ($14$--$43\%$ of credits SC-supported), and the one
+true negative (Colombia-1396, $68\%$ real) is correctly left unflagged. The residual
+is ordered by genuine severity, not by noise.
+\end{itemize}
+
+This is exactly the asymmetry the design aims for: assertive where the satellite and a
+rigorous counterfactual are decisive, cautious only at the genuinely borderline
+margin.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\columnwidth]{threshold_sensitivity.png}
+\caption{Threshold-sensitivity sweep. Precision, recall, and F1 as the credit-inflation
+threshold $\iota$ (left) and the area-concern threshold $\delta_{\text{area}}$ (right)
+vary; dotted lines mark the defaults. F1 stays in $[0.81,0.90]$ and precision holds at
+$1.00$ across most of each range---governable, not knife-edge.}
+\label{fig:sweep}
+\end{figure}
+
+\begin{table}[t]
+\caption{Counterfactual ablation (PDD baseline-rate signal held off to isolate the
+counterfactual). The synthetic control is what lifts recall.}
+\label{tab:ablation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Counterfactual & P & R & F1 & Spear. & TP/FP/FN/TN \\
+\midrule
+Matched-control mean & $1.00$ & $0.50$ & $0.67$ & $0.27$ & $8/0/8/1$ \\
+\textbf{Synthetic control} & $1.00$ & $0.75$ & $0.86$ & $0.70$ & $12/0/4/1$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Real benchmark (selected of $17$, synthetic-control counterfactual). Issued credits
+and West's ``\% real'' are real published figures; grade is the pipeline output.
+``Pred'' = flagged over-credited (grade $\ge$\textsc{C}). Peru-844 = Madre de Dios,
+Peru-944 = Alto Mayo.}
+\label{tab:westbench}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrccc@{}}
+\toprule
+Project & Issued & \% real & Grade & Pred & West \\
+ & (MtCO$_2$e) & (West) & & & \\
+\midrule
+Peru-844 & $9.7$ & $0$ & \textsc{C} & over & over \\
+Colombia-1566 & $22.3$ & $0$ & \textsc{C} & over & over \\
+Cambodia-904 & $0.05$ & $0$ & \textsc{D} & over & over \\
+Tanzania-1900 & $0.15$ & $0$ & \textsc{Rej.} & over & over \\
+Peru-2278 & $3.0$ & $0$ & \textsc{C} & over & over \\
+DRC-1359 & $1.6$ & $0$ & \textsc{C} & over & over \\
+Cambodia-1650 & $14.6$ & $13$ & \textsc{C} & over & over \\
+\midrule
+Peru-944 & $5.3$ & $14$ & \textsc{B} & ok & over$^\ast$ \\
+Peru-1067 & $3.7$ & $35$ & \textsc{B} & ok & over$^\ast$ \\
+Peru-958 & $0.6$ & $43$ & \textsc{A} & ok & over$^\ast$ \\
+Colombia-1396 & $0.6$ & $68$ & \textsc{B} & ok & ok \\
+\bottomrule
+\multicolumn{6}{l}{$^\ast$ least-over-credited; West found real avoided defor.\ here.}
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\columnwidth]{synth_vs_west.png}
+\caption{The pipeline's per-project synthetic-control avoided deforestation tracks West
+\emph{et al.}'s own published values (17 projects); the cluster at the origin is the
+egregiously over-credited projects, for which both find $\approx0$ avoided deforestation.}
+\label{fig:synth}
+\end{figure}
+
+Across all $35$ archive projects, the observable axis on its own is also informative
+(Fig.~\ref{fig:west}): $30$ of the $34$ projects with buffer data lost \emph{less}
+forest than their surrounding buffer, while $4$ lost as much or more, which is a
+directly-observable red flag. A complementary, reproducible view referenced to each
+country's control polygons rather than the buffer ranks the projects by deforestation
+pressure, and the highest-pressure projects (e.g.\ Tanzania and Cambodia sites at
+$3$--$7\times$ their controls) are precisely the ones West labelled $0\%$ real---an
+observable signal that agrees with the labelled verdict without using any label.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\columnwidth]{west_pressure.png}
+\caption{Observable-axis view over all $35$ West \emph{et al.}~\cite{west2023} projects:
+cumulative project deforestation as a fraction of the surrounding $10$\,km buffer
+($2001$--$2020$). Bars left of the dashed line (green) lost \emph{less} than their buffer;
+the four red bars at/above $1.0$ are directly-observable warning signs.}
+\label{fig:west}
+\end{figure}
+
+\section{Discussion and Limitations}
+\label{sec:disc}
+\textbf{Why on-chain, and not just a database audit log?} The reconciliation layer is
+the research contribution; the ledger is what gives its verdict teeth. A trusted
+database could log the same report, but someone would have to administer it, and in a
+market whose central failure is a conflict of interest, ``trust the database owner''
+is just ``trust the paid inspector'' again. The on-chain design buys three things a
+private log cannot. First, it enforces rather than annotates: the issuance gate mints
+credits only when the verdict permits and caps volume at the satellite-supported
+level, so the check changes how many credits \emph{exist} instead of merely commenting
+on them. Second, it offers credible neutrality and multi-party verification: M-of-N
+independent relayers must agree on a verdict bound to an allow-listed model hash and
+the exact input hash, and no single administrator can alter, withhold, or back-date a
+result. Third, it gives a shared, tamper-evident lifecycle across parties that do not
+trust one another (developer, registry, buyer, auditor): issue, transfer, retire, and
+reversal-driven freezing are all enforced in one place, which is what prevents
+double-counting and the retirement of credits whose forest has since been logged. None
+of these reduce to a query over a log that one party controls.
+\textbf{Additionality is reasoned about, not assumed away.} A naive observational
+verifier sees only forest loss and misses over-crediting on intact forest. The
+per-project synthetic control (Section~\ref{sec:westbench}) reconstructs the
+counterfactual, so the pipeline reaches the additionality cases too (recall
+$0.50\!\rightarrow\!0.75$), yet it still surfaces them as \emph{caution} rather than
+hard-rejecting, because the counterfactual, however principled, is still an estimate.
+The projects it misses are the genuinely borderline ones where West himself found real
+avoided deforestation, and we regard flagging them as caution as the right call, not a
+failure. \textbf{On the model framing.} Modality~A pairs a vision model (DeiT, current forest
+fraction) with Hansen for \emph{temporal} forest loss. We say plainly that the
+temporal signal deciding the benchmark is Hansen's, so the vision model is central to
+present-state observation but only supporting in the multi-year test; a
+foundation-model modality~A (below) would put a learned model at the centre of the
+temporal signal as well.
+\textbf{Proxies.} Above-ground biomass uses a documented per-hectare proxy (which ESA
+CCI Biomass or GEDI could replace), and forest is defined by a $30\%$-canopy
+threshold; both the biomass and threshold choices feed through into the
+credit-inflation estimate. \textbf{Trust assumptions.} With $\text{quorum}=1$ the
+relayer is trusted to run the committed model on the committed inputs; the model
+allow-list and the input-hash binding keep this auditable and reproducible, and the
+M-of-N and zkML hooks are the route to removing that trust. \textbf{Input
+authenticity.} The ``developer cannot supply the evidence'' guarantee is only as
+strong as the registry and boundary databases it reads, and authoritative, signed
+boundary sources~\cite{naturedb2025} would strengthen it.
+
+\textbf{Adversarial and failure modes.} Three cases deserve explicit mention. Under
+\emph{heavy cloud cover} the current-forest estimate degrades; we carry a per-field
+confidence of $1-\text{cloud fraction}$ and Hansen's annual cloud-free composite drives
+the temporal signal, but a very cloudy scene should lower confidence and, in a
+production policy, defer the verdict rather than force one. A \emph{gerrymandered or
+undersized boundary} (drawn to exclude cleared land or to inflate intact-forest
+fraction) is bounded but not eliminated by our use of the authoritative boundary
+database: if that database itself carries a manipulated polygon, the observable checks
+inherit it---signed boundary provenance is the mitigation. A \emph{deliberately vague
+or inconsistent PDD} can starve modality~B of the claimed baseline rate (already only
+$4/17$); the system then falls back to the directly-observable axis and the registry
+credit figure, which is why the headline verdict does not depend on the extracted
+baseline rate. None of these are fully solved; naming them is the point.
+
+\textbf{On explainability.} Because the reconciliation layer is closed-form, we do not
+apply attribution methods such as SHAP: there is no opaque model to attribute. What an
+auditor needs instead is actionability, so every non-\textsc{A} grade ships with a
+\emph{counterfactual explanation}---the minimal change to a field that would alter the
+grade (e.g.\ ``credit inflation below $3.0\times$ would grade \textsc{B}''), computed
+exactly by re-grading. Grad-CAM saliency over the modality-A vision model
+(Fig.~\ref{fig:gradcam}) builds trust in present-state forest classification, framed as
+strengthening a component we are still investing in rather than as explaining today's
+temporal verdict.
+
+\textbf{Cryptographic guarantees vs.\ truth.} The trust bridge carries two distinct,
+often-confused mechanisms, and we implement one demonstrator of each through the same
+\code{IProofVerifier} hook. A \emph{zkML} proof attests that the computation ran
+\emph{correctly} on the committed inputs---an integrity guarantee; we export the grading
+decision to a small arithmetic circuit and generate and verify a Halo2/KZG proof of it
+with EZKL~\cite{guan2024zkml}. \emph{Confidential computing} (a trusted execution
+environment) instead protects \emph{secret} inputs, such as a proprietary biomass model,
+while still attesting the computation ran---a secrecy guarantee; we implement an on-chain
+\code{AttestationVerifier} that accepts a verdict only if an allow-listed attesting
+environment signed it, so the secret never goes on-chain. Neither establishes that the
+inputs are \emph{true}: a cryptographically verified computation on a manipulated boundary
+is still garbage in, verified garbage out. This is exactly why the input-provenance rule
+(the developer does not choose the evidence) is load-bearing and the crypto is
+complementary, not a substitute.
+
+\section{Future Work}
+\label{sec:future}
+\textbf{(1)~Larger and independent labelled set.} $17$ is the complete set West
+labelled, so extending the figures---and, more importantly, breaking the circularity of
+benchmarking on West's own data---calls for \emph{independent} per-project verdicts.
+These are scarce: other global evaluations, such as Guizar-Couti{\~n}o \emph{et
+al.}~\cite{guizar2022} ($\sim$$40$ REDD+ projects, a different team and matched-control
+method), report effectiveness only in \emph{aggregate} and by threat category, without a
+per-project roster of VCS identifiers and effectiveness values that could be joined to
+the archive---so they cannot serve directly as a second per-project ground truth. An
+independent labelled benchmark therefore requires either replicating a synthetic-control
+analysis on the projects West excluded for missing baseline data, or a future study that
+publishes per-project verdicts. What \emph{is} available today without any label is the
+directly-observable axis, which we already report over all $35$ archive projects
+(Fig.~\ref{fig:west}); its agreement with West's labelled verdicts on the overlapping
+projects is our current independent-of-labels check.
+\textbf{(2)~Robust baseline-rate extraction.} We already fetch all $17$ real PDDs and
+extract area, start year, and credits, and a targeted pass now recovers the claimed
+\emph{baseline rate} for $4/17$ (up from $1$); fuller coverage needs table- and
+figure-aware parsing or a larger extraction model, which would switch on the
+threat-overstatement dimension for every project. \textbf{(3)~Foundation-model
+modality~A} (Prithvi~\cite{prithvi2023}) over multispectral Sentinel-2 stacks, which
+would put a learned model at the centre of the temporal signal.
+\textbf{(4)~Decentralization}: move from $\text{quorum}=1$ to an M-of-N verifier set
+and wire zkML proofs through the existing \code{IProofVerifier} interface.
+\textbf{(5)~Coverage} beyond forestry and REDD+ to ARR and improved-forest-management
+methodologies.
+
+\section{Conclusion}
+CarbonLedger reframes carbon-credit verification as a \emph{reconciliation} problem:
+compare what a project claims against what the planet shows, field by field, with
+evidence the developer cannot choose, and bind the result to issuance on a public
+ledger. The contribution is the transparent reconciliation layer and its
+interpretable on-chain report---not a black-box score---whose metrics align directly
+with the over-crediting quantities in the scientific literature, and whose verdict
+caps the credits that can exist. On $17$ real REDD+ projects---the complete set West
+\emph{et al.}\ labelled---with real issued-credit volumes, real PDDs, and a per-project
+synthetic-control counterfactual, the pipeline reaches precision $1.00$ (Wilson
+$[0.76,1.00]$), recall $0.75$ $[0.51,0.90]$, and F1 $0.86$ $[0.69,0.97]$, with a
+severity ranking that correlates with West's at rank correlation $0.70$; an ablation
+shows the synthetic control is what carries recall from $0.50$ to $0.75$, and a
+no-transformer baseline reaches only F1 $0.22$. Every project it flags is genuinely
+over-credited; the few it does not are the least over-credited, surfaced as caution
+rather than rejection. We are candid that this benchmark automates West's method on
+West's data rather than independently rediscovering it. By being assertive about what
+is seen, reasoning carefully about what is inferred, and binding the verdict to issuance on a
+public ledger, the system offers a credible, auditable bridge between physical reality and
+the financial instrument it is meant to represent.
+
+\section*{Reproducibility}
+The reconciliation core, contracts, models, and benchmarks are available in the project
+repository, with a one-command local end-to-end demo (local chain, FastAPI service, relayer)
+that runs offline with mock providers or live with Earth Engine and Ollama/Qwen2.5. The
+real-world benchmark is fully scripted: the West \emph{et al.}\ ground truth and
+registry-issued credits, the PDD fetcher (\code{fetch\_west\_pdds.py}) and modality-B
+extractor (\code{extract\_west\_claims.py}), and the benchmark runner
+(\code{benchmark\_west.py}) that reproduces the precision/recall reported here,
+including the bootstrap/Wilson intervals (\code{bootstrap.py}), the no-transformer rule
+baseline, the threshold sweep, and the Abadie placebo inference (\code{synth\_control.py}).
+
+\appendices
+\section{End-to-end unit-test sanity check}
+\label{app:sanity}
+Separately from the real evaluation, a small synthetic set (two conservative, three
+over-credited, one borderline; \code{sample\_projects.json}) exercises the full
+extract$\rightarrow$observe$\rightarrow$reconcile$\rightarrow$grade path and grades
+correctly end to end (precision $=$ recall $=$ F1 $=1.00$). This is a
+\emph{machinery/unit-test} check on hand-constructed inputs scored by our own code path,
+\emph{not} an evaluation result and \emph{not} a claim about field precision; it is
+reported here only to document that the pipeline wiring is exercised. All substantive
+claims rest on the real West \emph{et al.} benchmark in Section~\ref{sec:westbench}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

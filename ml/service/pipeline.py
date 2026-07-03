@@ -44,8 +44,8 @@ def run_verification(
     claim_source: Any,
     *,
     observations: Optional[Dict[str, Any]] = None,
-    provider_b: str = "mock",
-    provider_a: str = "mock",
+    provider_b: str = "ollama",
+    provider_a: str = "gee",
     report_cid: str = "ipfs://pending",
 ) -> VerificationResult:
     claimed = extract_claims(claim_source, provider=provider_b)

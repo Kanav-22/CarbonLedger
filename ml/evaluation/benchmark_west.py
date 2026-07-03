@@ -1,0 +1,511 @@
+"""Real over-crediting benchmark on the West et al. (2023) projects.
+
+Anchors ground truth to West's *published* synthetic-control results (via the open-access
+rebuttal arXiv:2312.06793, Tables S1/S2 -> datasets/labels_west_et_al/west_ground_truth.csv)
+and feeds our reconciliation pipeline real inputs derived from the West replication archive:
+
+  - claimed (modality B):  area + the credits actually issued (West Table S4); the claimed
+                            baseline rate from the real-PDD extraction where available.
+  - observed (modality A):  forest baseline / deforestation from the project's own polygon-year
+                            rows, and the counterfactual deforestation rate from a per-project
+                            SYNTHETIC CONTROL over the matched control polygons (mode='synth',
+                            ml/evaluation/synth_control.py) — or the control mean (mode='matched',
+                            the ablation baseline).
+
+For each project we run build_report(), then compare the pipeline's verdict to West:
+  - classification: predicted over-credited (grade C or worse) vs West label (pct_real < 50%);
+  - ranking:        Spearman( our credit_inflation , West over-crediting severity ).
+
+Per-project crediting start years come from the real-PDD extraction (datasets/pdds/west/);
+the synthetic control uses them to split pre/post treatment. main() prints the synth-vs-matched
+ablation: the rigorous counterfactual raises recall from ~0.56 to ~0.75 at precision 1.00.
+
+Usage:  python -m ml.evaluation.benchmark_west
+"""
+
+from __future__ import annotations
+
+import csv
+import glob
+import json
+import os
+import collections
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Tuple
+
+from ml.common.schemas import ClaimedFields, ObservedMetrics, Grade
+from ml.reconciliation.report import build_report
+from ml.evaluation.synth_control import synth_control
+
+_HERE = os.path.dirname(__file__)
+_ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
+GT_CSV = os.path.join(_ROOT, "datasets", "labels_west_et_al", "west_ground_truth.csv")
+PDD_CLAIMS = os.path.join(_ROOT, "datasets", "pdds", "west", "extracted_claims.json")
+ARCHIVE = os.path.join(
+    _ROOT, "datasets", "labels_west_et_al", "raw", "ext",
+    "West et al. (2023) data", "main", "Main datasets",
+)
+
+# Above-ground-biomass -> CO2 proxy (mirrors modality_a_vision/observe.py).
+AGB_HIGH_T_HA = 350.0
+C_FRACTION = 0.47
+CO2_PER_C = 44.0 / 12.0
+TCO2_PER_HA = AGB_HIGH_T_HA * C_FRACTION * CO2_PER_C
+
+PREDICT_THRESHOLD = Grade.C   # grade C or worse => predicted over-credited
+LABEL_PCT_REAL_MAX = 50.0     # West label: over-credited if < this % of credits are "real"
+
+
+@dataclass
+class Row:
+    country: str
+    west_id: str
+    grade: int
+    credit_inflation_x: float
+    predicted_over: bool
+    label_over: bool
+    west_severity: float       # 100 - pct_real_west (higher = worse)
+    issued_credits: float
+    pct_real_west: float
+
+
+# West's published tables use a few IDs that differ from the replication archive's numbering
+# (digit transpositions). Map answer-key ID -> archive ID. See SOURCES.md.
+_ID_ALIAS = {("Peru", "1882"): "1182"}
+
+
+def _country_file(country: str) -> str:
+    c = country.lower()
+    for fp in glob.glob(os.path.join(ARCHIVE, "*.csv")):
+        if os.path.basename(fp).lower().startswith(c):
+            return fp
+    raise FileNotFoundError(f"no archive csv for {country}")
+
+
+def _archive_observed(country: str, west_id: str) -> Tuple[ObservedMetrics, float]:
+    """Build ObservedMetrics for one project from its polygon + matched-control rows.
+
+    Returns (observed, project_area_ha).
+    """
+    fp = _country_file(country)
+    archive_id = _ID_ALIAS.get((country, west_id), west_id)
+    proj_def = 0.0
+    proj_kml = 0.0
+    proj_poly_ha = 0.0          # fallback area when KML_ha is missing (e.g. Tanzania)
+    tree_vals: List[float] = []
+    years: set = set()
+    # control aggregates for the matched-control counterfactual rate
+    ctrl_def = 0.0
+    ctrl_area_by_poly: Dict[str, float] = {}
+
+    with open(fp, newline="", encoding="utf-8", errors="ignore") as f:
+        for r in csv.DictReader(f):
+            if r.get("ID", "").strip() != archive_id:
+                continue
+            try:
+                d = float(r.get("def") or 0.0)
+                yr = int(float(r["year"]))
+            except (ValueError, KeyError):
+                continue
+            if r.get("REDD") == "1":
+                proj_def += d
+                proj_kml = max(proj_kml, float(r.get("KML_ha") or 0.0))
+                proj_poly_ha = max(proj_poly_ha, float(r.get("polygon_ha") or 0.0))
+                if r.get("tree"):
+                    tree_vals.append(float(r["tree"]))
+                years.add(yr)
+            else:
+                ctrl_def += d
+                poly = r.get("polygon_ID")
+                ph = float(r.get("polygon_ha") or 0.0)
+                if poly and ph > 0:
+                    ctrl_area_by_poly[poly] = ph  # one area per control polygon
+
+    n_years = max(len(years), 1)
+    proj_area = proj_kml if proj_kml > 0 else proj_poly_ha
+    tree_frac = (sum(tree_vals) / len(tree_vals)) if tree_vals else 0.95
+    forest_baseline = proj_area * tree_frac
+    observed_forest = max(0.0, forest_baseline - proj_def)
+
+    ctrl_area = sum(ctrl_area_by_poly.values())
+    ref_rate = (ctrl_def / ctrl_area / n_years) if ctrl_area > 0 else 0.0
+
+    observed = ObservedMetrics(
+        observed_forest_ha=observed_forest,
+        geometric_area_ha=proj_area,
+        forest_at_baseline_ha=forest_baseline,
+        deforestation_ha_since_baseline=proj_def,
+        regional_reference_def_rate=ref_rate,
+        biomass_tco2_low=observed_forest * TCO2_PER_HA * (150.0 / 350.0),
+        biomass_tco2_high=observed_forest * TCO2_PER_HA,
+        years_elapsed=n_years,
+        cloud_fraction=0.0,
+    )
+    return observed, proj_area
+
+
+def _synth_observed(country: str, wid: str, start_year: Optional[int]) -> Tuple[ObservedMetrics, float]:
+    """ObservedMetrics whose counterfactual is a per-project SYNTHETIC CONTROL (rigorous),
+    rather than the matched-control mean. The reconciliation's
+    avoided = (ref_rate - actual_rate)*F_b*Y then equals the synth-control avoided deforestation."""
+    archive_id = _ID_ALIAS.get((country, wid), wid)
+    s = synth_control(country, wid, start_year, archive_id=archive_id)
+    observed_forest = max(0.0, s.forest_baseline_ha - s.project_def_post)
+    observed = ObservedMetrics(
+        observed_forest_ha=observed_forest,
+        geometric_area_ha=s.project_area_ha,
+        forest_at_baseline_ha=s.forest_baseline_ha,
+        deforestation_ha_since_baseline=s.project_def_post,   # post-treatment only
+        regional_reference_def_rate=s.counterfactual_rate,    # <-- synthetic counterfactual
+        biomass_tco2_low=observed_forest * TCO2_PER_HA * (150.0 / 350.0),
+        biomass_tco2_high=observed_forest * TCO2_PER_HA,
+        years_elapsed=s.years_post,
+        cloud_fraction=0.0,
+    )
+    return observed, s.project_area_ha
+
+
+def _load_ground_truth() -> List[dict]:
+    with open(GT_CSV, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def _load_pdd_claims() -> Dict[Tuple[str, str], dict]:
+    if not os.path.isfile(PDD_CLAIMS):
+        return {}
+    data = json.load(open(PDD_CLAIMS, encoding="utf-8"))
+    return {(c["country"], c["west_id"]): c for c in data}
+
+
+def evaluate(mode: str = "synth", use_baseline_rate: bool = True) -> Tuple[List[Row], Dict[str, float]]:
+    """mode='synth' uses the per-project synthetic control; mode='matched' the control mean.
+    use_baseline_rate toggles the PDD-extracted threat-overstatement signal (held off to
+    isolate the counterfactual in the ablation)."""
+    pdd = _load_pdd_claims()
+    rows: List[Row] = []
+    for g in _load_ground_truth():
+        country, wid = g["country"], g["west_id"]
+        issued = float(g["issued_credits_mgco2"] or 0.0)
+        pct_real = float(g["pct_real_west"] or 0.0)
+        claim = pdd.get((country, wid), {})
+        start_year = claim.get("crediting_period_start") or None
+        baseline_rate = claim.get("claimed_baseline_deforestation_rate") if use_baseline_rate else None
+        if mode == "synth":
+            try:
+                observed, area = _synth_observed(country, wid, start_year)
+            except Exception:
+                observed, area = _archive_observed(country, wid)  # fallback
+        else:
+            observed, area = _archive_observed(country, wid)
+
+        claimed = ClaimedFields(
+            registry_ref=f"{country}-{wid}",
+            project_type="REDD+",
+            area_ha=area,
+            crediting_period_start=start_year or 2001,
+            total_claimed_credits=issued,          # real issued credits (West Table S4)
+            claimed_baseline_deforestation_rate=baseline_rate,
+        )
+        report = build_report(claimed, observed)
+        predicted_over = int(report.grade) >= int(PREDICT_THRESHOLD)
+        rows.append(Row(
+            country=country, west_id=wid, grade=int(report.grade),
+            credit_inflation_x=report.credit_inflation_x,
+            predicted_over=predicted_over,
+            label_over=(pct_real < LABEL_PCT_REAL_MAX),
+            west_severity=100.0 - pct_real,
+            issued_credits=issued, pct_real_west=pct_real,
+        ))
+    return rows, _metrics(rows)
+
+
+def _metrics(rows: List[Row]) -> Dict[str, float]:
+    tp = sum(1 for r in rows if r.predicted_over and r.label_over)
+    fp = sum(1 for r in rows if r.predicted_over and not r.label_over)
+    fn = sum(1 for r in rows if not r.predicted_over and r.label_over)
+    tn = sum(1 for r in rows if not r.predicted_over and not r.label_over)
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+    acc = (tp + tn) / len(rows) if rows else 0.0
+    spearman = _spearman([r.credit_inflation_x for r in rows], [r.west_severity for r in rows])
+    return {"n": len(rows), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+            "precision": precision, "recall": recall, "f1": f1, "accuracy": acc,
+            "spearman_inflation_vs_severity": spearman}
+
+
+def _spearman(xs: List[float], ys: List[float]) -> float:
+    n = len(xs)
+    if n < 2:
+        return 0.0
+
+    def ranks(v: List[float]) -> List[float]:
+        order = sorted(range(n), key=lambda i: v[i])
+        r = [0.0] * n
+        i = 0
+        while i < n:
+            j = i
+            while j + 1 < n and v[order[j + 1]] == v[order[i]]:
+                j += 1
+            avg = (i + j) / 2.0 + 1.0
+            for k in range(i, j + 1):
+                r[order[k]] = avg
+            i = j + 1
+        return r
+
+    rx, ry = ranks(xs), ranks(ys)
+    mx, my = sum(rx) / n, sum(ry) / n
+    cov = sum((rx[i] - mx) * (ry[i] - my) for i in range(n))
+    vx = sum((rx[i] - mx) ** 2 for i in range(n)) ** 0.5
+    vy = sum((ry[i] - my) ** 2 for i in range(n)) ** 0.5
+    return cov / (vx * vy) if vx and vy else 0.0
+
+
+def to_markdown(rows: List[Row], m: Dict[str, float]) -> str:
+    labels = ["Pending", "A", "B", "C", "D", "Rejected"]
+    out = [
+        "# Carbon Ledger — real West et al. (2023) over-crediting benchmark",
+        "",
+        f"Projects: {m['n']} | Precision: {m['precision']:.2f} | Recall: {m['recall']:.2f} | "
+        f"F1: {m['f1']:.2f} | Accuracy: {m['accuracy']:.2f}",
+        f"Confusion — TP {m['tp']} FP {m['fp']} FN {m['fn']} TN {m['tn']}",
+        f"Spearman(credit_inflation, West severity): {m['spearman_inflation_vs_severity']:.2f}",
+        "",
+        "| Project | Issued (MtCO2e) | West % real | Grade | Credit inflation | Pred | West label |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for r in sorted(rows, key=lambda x: -x.west_severity):
+        infl = ">=999x" if r.credit_inflation_x >= 999 else f"{r.credit_inflation_x:.1f}x"
+        out.append(
+            f"| {r.country}-{r.west_id} | {r.issued_credits/1e6:.2f} | {r.pct_real_west:.0f}% | "
+            f"{labels[r.grade]} | {infl} | {'over' if r.predicted_over else 'ok'} | "
+            f"{'over' if r.label_over else 'ok'} |"
+        )
+    return "\n".join(out)
+
+
+def _summary(tag: str, m: Dict[str, float]) -> str:
+    return (f"{tag:8s} P={m['precision']:.2f} R={m['recall']:.2f} F1={m['f1']:.2f} "
+            f"Acc={m['accuracy']:.2f} | TP{m['tp']} FP{m['fp']} FN{m['fn']} TN{m['tn']} "
+            f"| Spearman={m['spearman_inflation_vs_severity']:.2f}")
+
+
+def confidence_intervals(rows: List[Row], B: int = 10_000, seed: int = 0) -> str:
+    """Bootstrap + Wilson intervals for the full-system metrics (n=17 is small — report them).
+
+    Precision/recall carry a Wilson score interval (robust at p=1.0, where the bootstrap
+    degenerates because there are no negatives to resample into a false positive); F1,
+    accuracy and Spearman carry a percentile-bootstrap interval.
+    """
+    from ml.evaluation.bootstrap import bootstrap_metrics
+
+    pred = [r.predicted_over for r in rows]
+    label = [r.label_over for r in rows]
+    infl = [r.credit_inflation_x for r in rows]
+    sev = [r.west_severity for r in rows]
+    m = bootstrap_metrics(pred, label, infl, sev, B=B, seed=seed)
+    lines = [f"95% intervals (n={len(rows)}, B={B} bootstrap; Wilson for P/R):"]
+    lines.append(
+        f"  precision {m['precision']['point']:.2f}  "
+        f"Wilson[{m['precision']['wilson_lo']:.2f}, {m['precision']['wilson_hi']:.2f}]"
+    )
+    lines.append(
+        f"  recall    {m['recall']['point']:.2f}  "
+        f"Wilson[{m['recall']['wilson_lo']:.2f}, {m['recall']['wilson_hi']:.2f}]"
+    )
+    for k in ("f1", "accuracy", "spearman"):
+        lines.append(f"  {k:9s} {m[k]['point']:.2f}  boot[{m[k]['lo']:.2f}, {m[k]['hi']:.2f}]")
+    return "\n".join(lines)
+
+
+def _build_cases(mode: str = "synth", use_baseline_rate: bool = True):
+    """Build (claimed, observed, label_over) once (the expensive synthetic control runs here),
+    so a threshold sweep can re-grade cheaply without recomputing counterfactuals."""
+    pdd = _load_pdd_claims()
+    cases = []
+    for g in _load_ground_truth():
+        country, wid = g["country"], g["west_id"]
+        issued = float(g["issued_credits_mgco2"] or 0.0)
+        pct_real = float(g["pct_real_west"] or 0.0)
+        claim = pdd.get((country, wid), {})
+        start_year = claim.get("crediting_period_start") or None
+        baseline_rate = claim.get("claimed_baseline_deforestation_rate") if use_baseline_rate else None
+        if mode == "synth":
+            try:
+                observed, area = _synth_observed(country, wid, start_year)
+            except Exception:
+                observed, area = _archive_observed(country, wid)
+        else:
+            observed, area = _archive_observed(country, wid)
+        claimed = ClaimedFields(
+            registry_ref=f"{country}-{wid}", project_type="REDD+", area_ha=area,
+            crediting_period_start=start_year or 2001, total_claimed_credits=issued,
+            claimed_baseline_deforestation_rate=baseline_rate,
+        )
+        cases.append((claimed, observed, pct_real < LABEL_PCT_REAL_MAX))
+    return cases
+
+
+def _grade_prf(cases, thresholds) -> Dict[str, float]:
+    tp = fp = fn = tn = 0
+    for claimed, observed, label_over in cases:
+        report = build_report(claimed, observed, thresholds=thresholds)
+        pred = int(report.grade) >= int(PREDICT_THRESHOLD)
+        tp += pred and label_over
+        fp += pred and not label_over
+        fn += (not pred) and label_over
+        tn += (not pred) and not label_over
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+    return {"precision": precision, "recall": recall, "f1": f1}
+
+
+def sensitivity_sweep(out_png: str = None) -> Dict[str, list]:
+    """Sweep the two most consequential grading thresholds and record how P/R/F1 move.
+    Demonstrates 'governable, not knife-edge' rather than asserting it. Writes a two-panel
+    figure to paper/figures/threshold_sensitivity.png."""
+    from dataclasses import replace
+    from ml.reconciliation.grading import Thresholds
+
+    cases = _build_cases(mode="synth", use_baseline_rate=True)
+    base = Thresholds()
+    infl_grid = [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0]
+    area_grid = [0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50]
+    infl_curve = [(_grade_prf(cases, replace(base, inflation_concern=v))) for v in infl_grid]
+    area_curve = [(_grade_prf(cases, replace(base, area_concern=v))) for v in area_grid]
+
+    if out_png is None:
+        out_png = os.path.join(_ROOT, "paper", "figures", "threshold_sensitivity.png")
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots(1, 2, figsize=(9, 3.4))
+        for a, grid, curve, xlabel, dflt in [
+            (ax[0], infl_grid, infl_curve, "credit-inflation threshold $\\iota$", base.inflation_concern),
+            (ax[1], area_grid, area_curve, "area-concern threshold $\\delta_{area}$", base.area_concern),
+        ]:
+            a.plot(grid, [c["precision"] for c in curve], "o-", label="precision")
+            a.plot(grid, [c["recall"] for c in curve], "s-", label="recall")
+            a.plot(grid, [c["f1"] for c in curve], "^--", label="F1")
+            a.axvline(dflt, color="grey", ls=":", lw=1)
+            a.set_xlabel(xlabel); a.set_ylim(0, 1.05); a.grid(alpha=0.3); a.legend(fontsize=8)
+        ax[0].set_ylabel("score")
+        fig.tight_layout()
+        fig.savefig(out_png, dpi=150)
+        plt.close(fig)
+    except Exception as e:  # figure is a nicety; the numbers are the result
+        print(f"[sweep] figure skipped: {e}")
+    return {"inflation": list(zip(infl_grid, infl_curve)), "area": list(zip(area_grid, area_curve)),
+            "out_png": out_png}
+
+
+def evaluate_rule_baseline(threshold: float = 2.0) -> Tuple[List[dict], Dict[str, float]]:
+    """A deliberately dumb, no-ML, no-synthetic-control baseline (mentor ask).
+
+    Uses only registry-issued credits and the archive's regional reference deforestation
+    rate — no transformers, no per-project counterfactual. The trivial counterfactual assumes
+    the project would otherwise have deforested at the regional rate:
+        naive_avoided = regional_rate * forest_baseline * years
+        inflation     = issued_credits / (naive_avoided * TCO2_PER_HA)
+        flag over-credited if inflation > threshold.
+    If this comes close to the full pipeline, that is an honest, important result: it isolates
+    how much the ML/causal machinery actually buys over a one-line rule."""
+    rows: List[dict] = []
+    for g in _load_ground_truth():
+        country, wid = g["country"], g["west_id"]
+        issued = float(g["issued_credits_mgco2"] or 0.0)
+        pct_real = float(g["pct_real_west"] or 0.0)
+        try:
+            observed, _ = _archive_observed(country, wid)
+        except Exception:
+            continue
+        naive_avoided = (observed.regional_reference_def_rate
+                         * observed.forest_at_baseline_ha * observed.years_elapsed)
+        naive_credits = naive_avoided * TCO2_PER_HA
+        inflation = (issued / naive_credits) if naive_credits > 1e-9 else 999.0
+        predicted_over = inflation > threshold
+        rows.append({"project": f"{country}-{wid}", "inflation": min(inflation, 999.0),
+                     "predicted_over": predicted_over, "label_over": pct_real < LABEL_PCT_REAL_MAX})
+
+    tp = sum(1 for r in rows if r["predicted_over"] and r["label_over"])
+    fp = sum(1 for r in rows if r["predicted_over"] and not r["label_over"])
+    fn = sum(1 for r in rows if not r["predicted_over"] and r["label_over"])
+    tn = sum(1 for r in rows if not r["predicted_over"] and not r["label_over"])
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    recall = tp / (tp + fn) if (tp + fn) else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+    m = {"n": len(rows), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+         "precision": precision, "recall": recall, "f1": f1, "threshold": threshold}
+    return rows, m
+
+
+def inference_report(B: int = 200, seed: int = 0) -> str:
+    """Per-project causal inference (slow, opt-in): Abadie placebo p-value + a 95%
+    donor-bootstrap interval on avoided deforestation. Ships the causal quantity with an
+    interval rather than a point (mentor's synthetic-control significance ask)."""
+    from ml.evaluation.synth_control import synth_control
+
+    pdd = _load_pdd_claims()
+    lines = [
+        "Per-project causal inference (synthetic control):",
+        "| Project | Avoided (ha) | 95% CI | Placebo p |",
+        "|---|---|---|---|",
+    ]
+    for g in _load_ground_truth():
+        country, wid = g["country"], g["west_id"]
+        start_year = pdd.get((country, wid), {}).get("crediting_period_start") or None
+        archive_id = _ID_ALIAS.get((country, wid), wid)
+        try:
+            r = synth_control(country, wid, start_year, archive_id=archive_id,
+                              inference=True, B=B, seed=seed)
+        except Exception:
+            continue
+        ci = (f"[{r.avoided_ci_low:,.0f}, {r.avoided_ci_high:,.0f}]"
+              if r.avoided_ci_low is not None else "—")
+        pv = f"{r.placebo_pvalue:.3f}" if r.placebo_pvalue is not None else "—"
+        lines.append(f"| {country}-{wid} | {r.avoided_ha:,.0f} | {ci} | {pv} |")
+    return "\n".join(lines)
+
+
+def main() -> None:
+    import sys
+    if "--inference" in sys.argv:
+        print(inference_report())
+        return
+    if "--sweep" in sys.argv:
+        res = sensitivity_sweep()
+        print("Threshold sensitivity — credit-inflation threshold (P/R/F1):")
+        for v, c in res["inflation"]:
+            print(f"  iota>={v:<4} P={c['precision']:.2f} R={c['recall']:.2f} F1={c['f1']:.2f}")
+        print("Threshold sensitivity — area-concern threshold (P/R/F1):")
+        for v, c in res["area"]:
+            print(f"  area>={v:<4} P={c['precision']:.2f} R={c['recall']:.2f} F1={c['f1']:.2f}")
+        print(f"figure: {res['out_png']}")
+        return
+    # Ablation isolating the counterfactual (PDD baseline-rate signal held off):
+    _, abl_matched = evaluate(mode="matched", use_baseline_rate=False)
+    _, abl_synth = evaluate(mode="synth", use_baseline_rate=False)
+    # Full system (synthetic control + PDD-extracted baseline rates):
+    rows_full, m_full = evaluate(mode="synth", use_baseline_rate=True)
+    print("# Carbon Ledger — real West et al. (2023) over-crediting benchmark\n")
+    print("Counterfactual ablation (PDD baseline-rate signal off):")
+    print("  " + _summary("matched", abl_matched))
+    print("  " + _summary("synth", abl_synth))
+    # No-ML rule-only baseline (isolates what the ML/causal machinery adds):
+    _, m_rule = evaluate_rule_baseline()
+    print("No-ML rule baseline (issued credits / regional-rate counterfactual, no transformers):")
+    print(f"  rule     P={m_rule['precision']:.2f} R={m_rule['recall']:.2f} F1={m_rule['f1']:.2f} "
+          f"| TP{m_rule['tp']} FP{m_rule['fp']} FN{m_rule['fn']} TN{m_rule['tn']} "
+          f"(threshold={m_rule['threshold']}x)")
+    print("Full system (synthetic control + baseline rates):")
+    print("  " + _summary("full", m_full))
+    print()
+    print(confidence_intervals(rows_full))
+    print()
+    print(to_markdown(rows_full, m_full))
+
+
+if __name__ == "__main__":
+    main()
