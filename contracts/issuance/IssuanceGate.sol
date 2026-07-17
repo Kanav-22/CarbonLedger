@@ -16,7 +16,7 @@ import {CarbonCredit1155} from "../token/CarbonCredit1155.sol";
  *
  * Policy:
  *  - Grade A/B: auto-approved.
- *  - Grade C  : material over-crediting — requires an auditor co-sign before issuance.
+ *  - Grade C  : material over-crediting; requires an auditor co-sign before issuance.
  *  - Grade D / Rejected / Pending: blocked.
  *  - Over-crediting cap: if the report's creditInflationX > 1.0 (claimed tCO2 exceeds observed),
  *    the requested amount is scaled down by that ratio, so reality bounds issuance.

@@ -52,7 +52,7 @@ library DiscrepancyTypes {
     /**
      * @notice The interpretable, field-by-field discrepancy report (claimed vs observed).
      * @dev Each numeric field is scaled by SCALE. The intent is that a regulator can read
-     *      these on-chain numbers directly — there is deliberately no single opaque score.
+     *      these on-chain numbers directly; there is deliberately no single opaque score.
      */
     struct DiscrepancyReport {
         // (claimed_area - observed_forest) / claimed_area, scaled. Positive => over-claim.

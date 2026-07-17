@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-labelledby="title desc">
+  <title id="title">Carbon Ledger benchmark metrics</title>
+  <desc id="desc">Bar chart comparing full system, matched-control ablation, and no-ML rule baseline on precision, recall, and F1.</desc>
+  <rect width="960" height="520" fill="#fbfcf8"/>
+  <text x="48" y="54" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="28" font-weight="700" fill="#17241b">West et al. REDD+ benchmark</text>
+  <text x="48" y="84" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" fill="#5c6b61">17 labeled projects. Higher is better. Full system uses synthetic control + PDD baseline-rate signal.</text>
+
+  <line x1="96" y1="400" x2="900" y2="400" stroke="#cbd6cc" stroke-width="1"/>
+  <line x1="96" y1="330" x2="900" y2="330" stroke="#e5ebe5" stroke-width="1"/>
+  <line x1="96" y1="260" x2="900" y2="260" stroke="#e5ebe5" stroke-width="1"/>
+  <line x1="96" y1="190" x2="900" y2="190" stroke="#e5ebe5" stroke-width="1"/>
+  <line x1="96" y1="120" x2="900" y2="120" stroke="#e5ebe5" stroke-width="1"/>
+
+  <text x="60" y="405" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#65736a">0.00</text>
+  <text x="60" y="335" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#65736a">0.25</text>
+  <text x="60" y="265" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#65736a">0.50</text>
+  <text x="60" y="195" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#65736a">0.75</text>
+  <text x="60" y="125" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" fill="#65736a">1.00</text>
+
+  <!-- Precision group -->
+  <rect x="170" y="120" width="52" height="280" rx="4" fill="#1a9850"/>
+  <rect x="230" y="120" width="52" height="280" rx="4" fill="#78b66b"/>
+  <rect x="290" y="120" width="52" height="280" rx="4" fill="#c9d86a"/>
+  <text x="178" y="112" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#1a9850">1.00</text>
+  <text x="238" y="112" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#78b66b">1.00</text>
+  <text x="298" y="112" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#8d983c">1.00</text>
+  <text x="220" y="432" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#213027">Precision</text>
+
+  <!-- Recall group -->
+  <rect x="430" y="190" width="52" height="210" rx="4" fill="#1a9850"/>
+  <rect x="490" y="260" width="52" height="140" rx="4" fill="#78b66b"/>
+  <rect x="550" y="366" width="52" height="34" rx="4" fill="#c9d86a"/>
+  <text x="438" y="182" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#1a9850">0.75</text>
+  <text x="498" y="252" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#78b66b">0.50</text>
+  <text x="558" y="358" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#8d983c">0.12</text>
+  <text x="480" y="432" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#213027">Recall</text>
+
+  <!-- F1 group -->
+  <rect x="690" y="159" width="52" height="241" rx="4" fill="#1a9850"/>
+  <rect x="750" y="212" width="52" height="188" rx="4" fill="#78b66b"/>
+  <rect x="810" y="338" width="52" height="62" rx="4" fill="#c9d86a"/>
+  <text x="698" y="151" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#1a9850">0.86</text>
+  <text x="758" y="204" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#78b66b">0.67</text>
+  <text x="818" y="330" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#8d983c">0.22</text>
+  <text x="740" y="432" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" fill="#213027">F1</text>
+
+  <rect x="180" y="465" width="14" height="14" rx="2" fill="#1a9850"/>
+  <text x="202" y="477" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" fill="#3d4c42">Full system</text>
+  <rect x="330" y="465" width="14" height="14" rx="2" fill="#78b66b"/>
+  <text x="352" y="477" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" fill="#3d4c42">Matched-control ablation</text>
+  <rect x="555" y="465" width="14" height="14" rx="2" fill="#c9d86a"/>
+  <text x="577" y="477" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" fill="#3d4c42">No-ML rule baseline</text>
+</svg>

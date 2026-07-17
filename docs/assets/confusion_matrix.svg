@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="520" viewBox="0 0 760 520" role="img" aria-labelledby="title desc">
+  <title id="title">Full-system confusion matrix</title>
+  <desc id="desc">Confusion matrix for the full Carbon Ledger benchmark: 12 true positives, 0 false positives, 4 false negatives, 1 true negative.</desc>
+  <rect width="760" height="520" fill="#fbfcf8"/>
+  <text x="48" y="54" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="28" font-weight="700" fill="#17241b">Full-system verdicts</text>
+  <text x="48" y="84" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" fill="#5c6b61">West et al. labeled REDD+ benchmark: n = 17 projects</text>
+
+  <text x="372" y="128" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#25342b" text-anchor="middle">Predicted over-crediting</text>
+  <text x="575" y="128" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#25342b" text-anchor="middle">Predicted OK</text>
+  <text x="115" y="228" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#25342b" text-anchor="middle">West label:<tspan x="115" dy="20">over-crediting</tspan></text>
+  <text x="115" y="382" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#25342b" text-anchor="middle">West label:<tspan x="115" dy="20">OK</tspan></text>
+
+  <rect x="240" y="155" width="205" height="145" rx="12" fill="#1a9850"/>
+  <rect x="470" y="155" width="205" height="145" rx="12" fill="#fee08b"/>
+  <rect x="240" y="325" width="205" height="145" rx="12" fill="#d9eadc"/>
+  <rect x="470" y="325" width="205" height="145" rx="12" fill="#91cf60"/>
+
+  <text x="342" y="215" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="54" font-weight="800" fill="#ffffff" text-anchor="middle">12</text>
+  <text x="342" y="250" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">True positives</text>
+  <text x="342" y="274" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" fill="#ecfff0" text-anchor="middle">correctly flagged</text>
+
+  <text x="572" y="215" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="54" font-weight="800" fill="#4a3b00" text-anchor="middle">4</text>
+  <text x="572" y="250" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#4a3b00" text-anchor="middle">False negatives</text>
+  <text x="572" y="274" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" fill="#695405" text-anchor="middle">least extreme cases</text>
+
+  <text x="342" y="385" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="54" font-weight="800" fill="#294531" text-anchor="middle">0</text>
+  <text x="342" y="420" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#294531" text-anchor="middle">False positives</text>
+  <text x="342" y="444" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" fill="#48604e" text-anchor="middle">none observed</text>
+
+  <text x="572" y="385" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="54" font-weight="800" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="572" y="420" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">True negative</text>
+  <text x="572" y="444" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" fill="#f3fff3" text-anchor="middle">correctly passed</text>
+</svg>

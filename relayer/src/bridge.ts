@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the trust bridge — no network side effects, so they are unit-testable.
+ * Pure helpers for the trust bridge; no network side effects, so they are unit-testable.
  *
  *  - inputBundleHash: MUST match ml/common/hashing.py::input_bundle_hash, i.e.
  *    sha256(pddHash || polygonHash) over raw bytes.

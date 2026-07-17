@@ -26,23 +26,24 @@
 Reconciliation Layer for Verifiable On-Chain Carbon Credits}
 
 \author{
-\IEEEauthorblockN{1\textsuperscript{st} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)} \\
-City, Country \\
-email address or ORCID}
+\IEEEauthorblockN{[Author One - Full Name]}
+\IEEEauthorblockA{\textit{[Department]} \\
+\textit{[Institution]} \\
+\mbox{[City, Country]} \\
+\mbox{[email / ORCID]}}
 \and
-\IEEEauthorblockN{2\textsuperscript{nd} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)} \\
-City, Country \\
-email address or ORCID}
+\IEEEauthorblockN{[Author Two - Full Name]}
+\IEEEauthorblockA{\textit{[Department]} \\
+\textit{[Institution]} \\
+\mbox{[City, Country]} \\
+\mbox{[email / ORCID]}}
 \and
-\IEEEauthorblockN{3\textsuperscript{rd} Given Name Surname}
-\IEEEauthorblockA{\textit{dept. name of organization (of Aff.)} \\
-\textit{name of organization (of Aff.)} \\
-City, Country \\
-email address or ORCID}}
+\IEEEauthorblockN{[Author Three - Full Name]}
+\IEEEauthorblockA{\textit{[Department]} \\
+\textit{[Institution]} \\
+\mbox{[City, Country]} \\
+\mbox{[email / ORCID]}}
+}
 
 \maketitle
 
@@ -70,7 +71,7 @@ capped to the satellite-supported level, with lifecycle tracking
 \emph{real} data. We take the $17$ REDD+ projects for which West \emph{et al.}
 published per-project synthetic-control verdicts (the complete set), with their real
 issued-credit volumes and real PDDs, drawn from a replication archive of
-$652{,}300$ polygon-year observations across six countries. Reconstructing the
+$652{,}300$ polygon-year observations across six countries~\cite{westdata2023}. Reconstructing the
 counterfactual with a per-project synthetic control, the pipeline reaches
 \textbf{precision $1.00$ (Wilson $[0.76,1.00]$), recall $0.75$ $[0.51,0.90]$, F1
 $0.86$ $[0.69,0.97]$}, with a rank correlation of $0.70$ $[0.31,0.90]$ between its
@@ -175,7 +176,10 @@ the one that draws the most argument. It cannot be observed, and under older
 methodologies it was often chosen by the developer. West
 \emph{et al.}~\cite{west2023} estimated project-level counterfactuals with synthetic
 controls and matched buffers, and concluded that issued credits substantially
-exceeded avoided emissions for most of the projects they studied. CarbonLedger does
+exceeded avoided emissions for most of the projects they studied; those findings have
+also been contested, with Mitchard \emph{et al.}~\cite{rebuttal2023} arguing that
+serious errors affect the assessment while reproducing the same per-project synthetic-control
+tables in their rebuttal. CarbonLedger does
 not try to settle the additionality debate. It pins down the \emph{observable} side
 of the ledger and puts bounds on the contestable side.
 
@@ -211,7 +215,7 @@ using satellite analysis, published methodologies, and their own baselines, and 
 done so since roughly $2019$--$2022$. In parallel, digital measurement--reporting--
 verification (dMRV) and on-chain registry efforts---Pachama, Open Forest Protocol,
 Space Intelligence, and tokenisation layers such as Toucan and
-Regen~\cite{pachama,openforestprotocol,toucan}---bring remote sensing and blockchain
+Regen~\cite{pachama,openforestprotocol,toucan,regen}---bring remote sensing and blockchain
 to carbon accounting. We do not claim to be first to compare claims against
 satellite reality, nor first to put carbon on a ledger. The gap we address is that
 these outputs are \emph{advisory}: a rating or a dashboard that a buyer may heed or
@@ -417,8 +421,8 @@ the grade is \textsc{D}; otherwise a high $\iota$ or $\tau$ caps the grade at
 seen, cautious on what is inferred. The default thresholds
 ($\phi_b\!<\!0.20$, $\delta_{\text{area}}\!\ge\!0.50$/$0.30$,
 $\iota,\tau\!\ge\!3.0$) are policy choices, not fitted parameters; the
-sensitivity sweep (Fig.~\ref{fig:sweep}) shows the benchmark's F1 varies by at most
-$\pm0.05$ as they range widely, so the exact values are not load-bearing and a
+sensitivity sweep (Fig.~\ref{fig:sweep}) shows the benchmark's F1 stays within
+$[0.81,0.90]$ as they range widely, so the exact values are not load-bearing and a
 regulator may retune them without destabilising the verdict.
 
 \begin{table}[t]
@@ -602,12 +606,7 @@ benchmarks.
 
 \begin{figure}[t]
 \centering
-\fbox{\parbox[c][42mm][c]{0.9\columnwidth}{\centering\itshape
-Public report view (dApp). Renders the grade badge, the claimed-vs-satellite field
-table with ``directly observed'' / ``additionality assumption'' tags, and an
-expandable provenance panel (report, model, and input hashes + IPFS CID).\\[2mm]
-\footnotesize\upshape (Screenshot placeholder --- see \code{paper/figures/README.md}
-for the one-command capture procedure against the running dApp.)}}
+\includegraphics[width=0.95\columnwidth]{report_ui.png}
 \caption{The interpretable report as shown to auditors and the public. The same
 on-chain scalars that gate issuance are displayed verbatim, with no hidden score.}
 \label{fig:ui}
@@ -914,7 +913,7 @@ often-confused mechanisms, and we implement one demonstrator of each through the
 \code{IProofVerifier} hook. A \emph{zkML} proof attests that the computation ran
 \emph{correctly} on the committed inputs---an integrity guarantee; we export the grading
 decision to a small arithmetic circuit and generate and verify a Halo2/KZG proof of it
-with EZKL~\cite{guan2024zkml}. \emph{Confidential computing} (a trusted execution
+with EZKL~\cite{ezkl}. \emph{Confidential computing} (a trusted execution
 environment) instead protects \emph{secret} inputs, such as a proprietary biomass model,
 while still attesting the computation ran---a secrecy guarantee; we implement an on-chain
 \code{AttestationVerifier} that accepts a verdict only if an allow-listed attesting

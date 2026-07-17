@@ -6,7 +6,7 @@ import {DiscrepancyTypes} from "../libraries/DiscrepancyTypes.sol";
 
 /**
  * @title ProjectRegistry
- * @notice Canonical on-chain identity for each carbon project — the "claim" record.
+ * @notice Canonical on-chain identity for each carbon project - the "claim" record.
  *         Project developers register here; the registry tracks lifecycle status, which
  *         downstream contracts (gate, monitoring) update via authorized roles.
  */

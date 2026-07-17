@@ -1,4 +1,4 @@
-# Carbon Ledger — one-command local launcher (Windows PowerShell).
+# Carbon Ledger - one-command local launcher (Windows PowerShell).
 # Starts the ML service, the blockchain, deploys+wires everything, then the relayer and the dApp.
 #
 #   powershell -ExecutionPolicy Bypass -File .\start.ps1
@@ -18,7 +18,7 @@ if (-not (Test-Path "$root\node_modules")) { Write-Host "Installing root deps...
 if (-not (Test-Path "$root\relayer\node_modules")) { Write-Host "Installing relayer deps..."; Push-Location "$root\relayer"; npm install | Out-Null; Pop-Location }
 if (-not (Test-Path "$root\frontend\node_modules")) { Write-Host "Installing frontend deps..."; Push-Location "$root\frontend"; npm install | Out-Null; Pop-Location }
 
-# 1) ML service (FastAPI) — needs EE_PROJECT for the satellite provider
+# 1) ML service (FastAPI) - needs EE_PROJECT for the satellite provider
 Write-Host "Starting ML service on :8000 ..."
 Start-Process powershell -ArgumentList "-NoExit","-Command","`$env:EE_PROJECT='$eeProject'; cd '$root'; uvicorn ml.service.api:app --port 8000"
 

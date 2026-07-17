@@ -12,7 +12,6 @@ export function Regulator() {
   const [maxGrade, setMaxGrade] = useState("3");
   const [quorum, setQuorum] = useState("2");
 
-  // Issuance
   const [issueProjectId, setIssueProjectId] = useState("1");
   const [vintage, setVintage] = useState("2024");
   const [amount, setAmount] = useState("");
@@ -46,7 +45,7 @@ export function Regulator() {
         functionName: "requestIssuance",
         args: [id, Number(vintage), BigInt(amount || "0"), tokenUri],
       });
-      setIssueMsg("Submitted — minting credits to the developer's account…");
+      setIssueMsg("Submitted - minting credits to the developer's account...");
       await publicClient!.waitForTransactionReceipt({ hash });
       setIssueMsg(`Credits issued for project ${issueProjectId}. The Explorer now shows status "Issued".`);
     } catch (e: any) {
@@ -70,7 +69,7 @@ export function Regulator() {
             ))}
           </select>
         </label>
-        <label>Address <input value={grantee} onChange={(e) => setGrantee(e.target.value)} placeholder="0x…" /></label>
+        <label>Address <input value={grantee} onChange={(e) => setGrantee(e.target.value)} placeholder="0x..." /></label>
         <button
           disabled={isPending || !grantee}
           onClick={() =>
@@ -91,7 +90,7 @@ export function Regulator() {
           Allow-list the exact model-weights hash before the oracle can accept its verdicts. Click
           "Fetch from service" to pull the live pipeline's current commitment, then allow it.
         </p>
-        <label>Model hash <input value={modelHash} onChange={(e) => setModelHash(e.target.value)} placeholder="0x…" /></label>
+        <label>Model hash <input value={modelHash} onChange={(e) => setModelHash(e.target.value)} placeholder="0x..." /></label>
         <button
           onClick={async () => {
             try {
@@ -121,7 +120,7 @@ export function Regulator() {
         <h3>Verifier consensus</h3>
         <p className="muted">
           How many independent relayers must agree on the exact verdict before it is recorded.
-          Higher = more decentralized trust, no single relayer can push a result.
+          Higher = more decentralized trust; no single relayer can push a result.
         </p>
         <label>Quorum (M-of-N) <input value={quorum} onChange={(e) => setQuorum(e.target.value.replace(/\D/g, ""))} /></label>
         <button
@@ -172,20 +171,20 @@ export function Regulator() {
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
           <label>Project ID <input style={{ maxWidth: 110 }} value={issueProjectId} onChange={(e) => setIssueProjectId(e.target.value.replace(/\D/g, ""))} /></label>
           <label>Vintage <input style={{ maxWidth: 110 }} value={vintage} onChange={(e) => setVintage(e.target.value.replace(/\D/g, ""))} /></label>
-          <label>Requested credits (tCO₂) <input style={{ maxWidth: 170 }} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} placeholder="claimed tCO₂" /></label>
+          <label>Requested credits (tCO2) <input style={{ maxWidth: 170 }} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} placeholder="claimed tCO2" /></label>
         </div>
-        <label>Token URI (optional) <input value={tokenUri} onChange={(e) => setTokenUri(e.target.value)} placeholder="ipfs://… (credit metadata)" /></label>
+        <label>Token URI (optional) <input value={tokenUri} onChange={(e) => setTokenUri(e.target.value)} placeholder="ipfs://... (credit metadata)" /></label>
         <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
           <button disabled={!amount || !issueProjectId} onClick={previewIssue}>Preview</button>
           <button disabled={issuing || !amount || !issueProjectId} onClick={issueCredits}>
-            {issuing ? "Issuing…" : "Issue credits"}
+            {issuing ? "Issuing..." : "Issue credits"}
           </button>
         </div>
         {preview && (
           <dl className="kv" style={{ marginTop: "0.75rem" }}>
             <dt>Grade</dt><dd>{GRADE_LABELS[preview.grade]}</dd>
-            <dt>Requested</dt><dd>{amount} tCO₂</dd>
-            <dt>Would issue (capped to reality)</dt><dd>{preview.issued.toString()} tCO₂</dd>
+            <dt>Requested</dt><dd>{amount} tCO2</dd>
+            <dt>Would issue (capped to reality)</dt><dd>{preview.issued.toString()} tCO2</dd>
             <dt>Recipient (developer)</dt><dd><code>{preview.developer}</code></dd>
           </dl>
         )}

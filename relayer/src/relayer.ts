@@ -92,7 +92,7 @@ async function handleRequest(
     "0x"
   );
   await tx.wait();
-  console.log(`[${requestId}] fulfilled — grade ${data.packed.grade}`);
+  console.log(`[${requestId}] fulfilled - grade ${data.packed.grade}`);
 }
 
 async function main() {

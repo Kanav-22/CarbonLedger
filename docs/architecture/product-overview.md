@@ -1,71 +1,52 @@
-# Carbon Ledger — Product Overview
+# Carbon Ledger Product Overview
 
-## What the product is (in one line)
+Carbon Ledger is a verification layer for nature-based carbon credits. It checks whether a project's official claims match satellite-observed reality, then turns the verdict into a tradeable and auditable on-chain credit lifecycle.
 
-A verification layer for the carbon market: it independently checks whether a carbon project's
-**official claims** match **satellite reality**, and turns the verdict into a **tradeable, auditable
-carbon credit** whose entire life (claim → check → issue → trade → retire → monitor) is permanently
-recorded and anyone can audit.
+The product outcome is twofold:
 
-The end product of *using* it is twofold:
-1. **A high-integrity carbon credit** — a digital token a buyer can trust, because its issuance was
-   gated by an independent claim-vs-satellite check.
-2. **A public verification certificate + audit trail** — for every credit, an interpretable report
-   (claimed vs observed, field by field) and an immutable history that regulators, buyers, and
-   watchdogs can inspect forever.
+1. **A higher-integrity carbon credit** whose issuance was gated by an independent claim-versus-satellite check.
+2. **A public verification certificate and audit trail** containing the claim, observed metrics, grade, report hash, model hash, input hash, transfer history, retirement history, and monitoring events.
 
-## Why it closes the "self-inspection" gap
+## Core Design Rule
 
-The key design rule: **the project developer never supplies the evidence used to judge them.**
-- The **document** (claim) is pulled from the **official registry** by project ID — not typed in.
-- The **boundary** (where the satellite looks) comes from the **authoritative registry / boundary
-  database** — not chosen by the developer.
-- The **satellite data** comes from a neutral provider (Earth Engine / public missions).
-- The **verdict** is bound on-chain to the exact model + exact inputs (so it is reproducible and
-  contestable), and (roadmap) produced by decentralized verifiers, not one trusted party.
+**The project developer never supplies the evidence used to judge the project.**
 
-## The users (actors)
+- The document claim is resolved from the official registry by project ID.
+- The boundary is resolved from an authoritative registry or boundary database.
+- The satellite data comes from neutral public imagery providers.
+- The verdict is bound to the exact model and input hashes that produced it.
+- Multiple independent relayers can be required to agree on the exact same verdict digest.
 
-| Actor | Who, in real life | What they do |
+## Actors
+
+| Actor | Real-world counterpart | Responsibility |
 |---|---|---|
-| **Project Developer** | Conservation NGO / forestry company running a REDD+ project | Submits a *registry project ID*, requests verification, receives (capped) credits |
-| **Regulator / Registry** | A standards body (Verra/Gold-Standard-like) | Sets issuance policy & thresholds, onboards roles, allow-lists the approved AI model, registers authoritative boundaries |
-| **Auditor / Verifier** | Independent verification body (replaces today's paid VVB) | Reviews the discrepancy report, co-signs borderline cases |
-| **Credit Buyer** | A corporation offsetting emissions (e.g. an airline) | Browses credits with their integrity grade, buys high-grade credits |
-| **Retiree** | The buyer (or their client) "spending" the offset | Retires credits permanently against their emissions |
-| **Public / Watchdog** | Journalists, NGOs, researchers | Audit any credit's claim-vs-satellite report and full history |
-| **AI Verification Service + Relayer** | Automated system actor | Runs the two-transformer pipeline, posts the signed verdict on-chain |
-| **External data sources** | Carbon registry, boundary DB, Earth Engine | Provide the authoritative document, boundary, and satellite imagery |
+| Project developer | Conservation NGO or forestry project operator | Submits registry ID, requests verification, receives capped credits |
+| Regulator / registry | Standards body or market authority | Sets policy, grants roles, allow-lists models, controls thresholds |
+| Auditor / verifier | Independent verification body | Reviews borderline reports and co-signs grade C issuance |
+| Credit buyer | Company offsetting emissions | Buys credits with visible grade and report provenance |
+| Retiree | Buyer or end client | Retires credits permanently against an emissions claim |
+| Public / watchdog | Journalist, NGO, researcher, buyer diligence team | Audits any project, report, transfer, retirement, or freeze |
+| AI verification service + relayer | Automated system actor | Runs the pipeline and posts signed verdicts on-chain |
+| External data sources | Registry, boundary database, satellite provider | Provide independent evidence |
 
-## Real-life walkthrough — an airline offsetting its emissions
+## Example Walkthrough
 
-1. **A conservation NGO** has a rainforest REDD+ project filed with the carbon registry as **VCS-844**.
-2. In the Carbon Ledger dApp, the **developer enters only "VCS-844"** and clicks *Verify*.
-3. The system **fetches the official PDD and the authoritative boundary** for VCS-844 (from the
-   registry / boundary DB) — the developer cannot alter either.
-4. The **AI service** runs: a document transformer extracts the *claimed* facts (area, baseline
-   threat, claimed credits); a vision transformer measures the *observed* forest over the official
-   boundary from satellite imagery.
-5. The **reconciliation layer** compares them field by field → an **interpretable discrepancy report**
-   + an integrity **grade**, anchored on-chain.
-6. The **gate**: if the claim matches reality, credits are minted **capped to what reality supports**;
-   if VCS-844 overstated its baseline threat (the common fraud), credits are **reduced or blocked**.
-7. **An airline** opens the marketplace, sees each credit's **grade + report**, and buys only
-   high-integrity credits.
-8. The airline **retires** the credits against its 2026 emissions — recorded permanently.
-9. **A journalist** later audits any of those credits: the claim, the satellite finding, the verdict,
-   and every transfer/retirement are all immutable and public.
-10. **Years later**, satellite **monitoring** detects the forest was logged → the affected credits are
-    **frozen** automatically, so the airline can't keep claiming a dead offset.
+1. A conservation project is registered as `VCS-844`.
+2. The developer enters only `VCS-844` in the dApp.
+3. The service resolves the official PDD and authoritative project boundary.
+4. The PDD hash and boundary hash are anchored on-chain.
+5. The verification oracle emits a request.
+6. The relayer recomputes the input hash from anchored evidence.
+7. The document model extracts claimed area, threat, vintage, and credit fields.
+8. The satellite model measures observed forest state over the official boundary.
+9. The reconciliation layer compares claimed versus observed values field by field.
+10. The oracle finalizes the verdict after the configured verifier quorum agrees.
+11. The issuance gate approves, caps, or blocks credit minting based on grade and policy.
+12. Buyers can transfer or retire credits, while the public can inspect the full trail.
+13. Later monitoring can flag or freeze credits if the underlying forest reverses.
 
-## End product of usage
-
-> A **carbon credit you can actually trust**, plus a **permanent, public proof of why** — replacing
-> "trust the paid inspector" with "verify against the planet, on a ledger no one can edit."
-
----
-
-## UML — Use-case diagram
+## Use-Case Diagram
 
 ```mermaid
 flowchart LR
@@ -81,13 +62,13 @@ flowchart LR
     UC1((Submit project by ID))
     UC2((Request verification))
     UC3((Run claim-vs-satellite check))
-    UC4((Issue credits - capped))
+    UC4((Issue capped credits))
     UC5((Co-sign borderline grade))
     UC6((Set policy / allow-list model))
-    UC7((Browse & buy credits))
+    UC7((Browse and buy credits))
     UC8((Retire credits))
     UC9((Audit credit history))
-    UC10((Monitor & freeze on reversal))
+    UC10((Monitor and freeze reversal))
   end
 
   dev --> UC1
@@ -104,27 +85,27 @@ flowchart LR
   UC3 -. reads .-> ext
 ```
 
-## UML — Activity diagram (one verification → credit lifecycle)
+## Activity Diagram
 
 ```mermaid
 flowchart TD
-  A([Developer enters registry project ID]) --> B[System fetches official PDD + boundary]
+  A([Developer enters registry project ID]) --> B[System fetches official PDD and boundary]
   B --> C[Anchor evidence hashes on-chain]
   C --> D[Request verification on-chain]
-  D --> E[Relayer hears event, recomputes input hash]
-  E --> F[AI service: doc transformer extracts claims]
-  F --> G[AI service: vision transformer measures satellite reality]
-  G --> H[Reconciliation: claimed vs observed, field by field]
-  H --> I{Grade?}
-  I -- A/B --> J[Mint credits, capped to observed reality]
-  I -- C --> K[Auditor co-sign?]
+  D --> E[Relayer hears event and recomputes input hash]
+  E --> F[Document model extracts claims]
+  F --> G[Vision model measures satellite reality]
+  G --> H[Reconciliation builds field-level report]
+  H --> I{Grade}
+  I -- A/B --> J[Mint credits capped to observed support]
+  I -- C --> K{Auditor co-sign}
   K -- yes --> J
   K -- no --> L[Block issuance]
   I -- D/Rejected --> L
   J --> M[Buyer purchases credits]
-  M --> N[Buyer retires credits = offset]
+  M --> N[Buyer retires credits]
   J --> O[[Continuous satellite monitoring]]
-  O --> P{Reversal detected?}
+  O --> P{Reversal detected}
   P -- yes --> Q[Freeze affected credits]
   P -- no --> O
   N --> R([Permanent public audit trail])
@@ -132,11 +113,11 @@ flowchart TD
   L --> R
 ```
 
-## Roadmap to a real product (in build order)
+## Roadmap
 
-1. **Input trust** — developer submits only a registry ID; system fetches authoritative PDD +
-   boundary. *(closes the self-inspection gap)*
-2. **Real imagery + vision transformer** — Prithvi on Sentinel-2 tiles (true second transformer).
-3. **Decentralized verification** — multi-relayer consensus / Chainlink Functions / zkML, so no
-   single party is trusted.
-4. **Real benchmark** — run on the West et al. labeled projects for real precision/recall.
+1. Broaden authoritative registry adapters.
+2. Harden live imagery ingestion and model artifact management.
+3. Run multiple independent relayers with production-grade key management.
+4. Replace the development proof verifier with real zkML or confidential-computing attestations.
+5. Expand benchmark coverage and publish reproducible dataset manifests.
+6. Add production data availability for reports and evidence bundles.

@@ -23,12 +23,12 @@ export function Buyer() {
       <h2>Buyer / retiree</h2>
       <div className="card">
         <label>Token ID <input value={tokenId} onChange={(e) => setTokenId(e.target.value.replace(/\D/g, ""))} /></label>
-        <p>Your balance: <strong>{balance !== undefined ? String(balance) : "—"}</strong></p>
+        <p>Your balance: <strong>{balance !== undefined ? String(balance) : "-"}</strong></p>
       </div>
 
       <div className="card">
         <h3>Transfer</h3>
-        <label>To <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="0x…" /></label>
+        <label>To <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="0x..." /></label>
         <label>Amount <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} /></label>
         <button
           disabled={isPending || !to || !tokenId}
@@ -46,7 +46,7 @@ export function Buyer() {
 
       <div className="card">
         <h3>Retire (permanent offset)</h3>
-        <label>Beneficiary <input value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} placeholder="0x…" /></label>
+        <label>Beneficiary <input value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} placeholder="0x..." /></label>
         <label>Note <input value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <button
           disabled={isPending || !tokenId}

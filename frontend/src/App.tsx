@@ -22,10 +22,10 @@ function Wallet() {
     <div className="wallet">
       <span className="netpill">
         <span className={`dot ${right ? "ok" : "bad"}`} />
-        {right ? "Hardhat · 31337" : `chain ${chainId} (switch to 31337)`}
+        {right ? "Hardhat / 31337" : `chain ${chainId} (switch to 31337)`}
       </span>
       <button className="ghost" onClick={() => disconnect()}>
-        {address?.slice(0, 6)}…{address?.slice(-4)}
+        {address?.slice(0, 6)}...{address?.slice(-4)}
       </button>
     </div>
   );
@@ -45,7 +45,7 @@ export function App() {
           </span>
           <span className="brand-text">
             <span className="name">Carbon Ledger</span>
-            <small>Physically-grounded credit verification</small>
+            <small>Physically grounded credit verification</small>
           </span>
         </div>
         <nav className="tabs">
@@ -80,8 +80,8 @@ export function App() {
       </main>
 
       <footer>
-        Carbon Ledger — claims are audited against satellite reality and anchored on-chain.
-        Verdicts reflect directly-observed evidence; additionality-dependent metrics are flagged, not assumed.
+        Carbon Ledger - claims are audited against satellite reality and anchored on-chain.
+        Verdicts reflect directly observed evidence; additionality-dependent metrics are flagged, not assumed.
       </footer>
     </div>
   );

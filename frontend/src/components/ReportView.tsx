@@ -16,19 +16,19 @@ export interface OnChainReport {
 }
 
 const pct = (v: bigint) => `${(unscale(v) * 100).toFixed(0)}%`;
-const ratio = (v: bigint) => `${unscale(v).toFixed(2)}×`;
+const ratio = (v: bigint) => `${unscale(v).toFixed(2)}x`;
 
 function verdictLine(r: OnChainReport): string {
   const g = Number(r.grade);
   if (g === 1) return "Claims are consistent with satellite observations.";
   if (g === 2) return "Minor discrepancies between claims and satellite observations.";
   const parts: string[] = [];
-  if (unscale(r.creditInflationX) > 1.5) parts.push(`credits ~${unscale(r.creditInflationX).toFixed(1)}× the satellite-supported level`);
+  if (unscale(r.creditInflationX) > 1.5) parts.push(`credits ~${unscale(r.creditInflationX).toFixed(1)}x the satellite-supported level`);
   if (Math.abs(unscale(r.areaDeltaBps)) > 0.12) parts.push(`claimed area off by ${Math.round(Math.abs(unscale(r.areaDeltaBps)) * 100)}%`);
   if (unscale(r.baselineForestFractionBps) < 0.5) parts.push(`only ${Math.round(unscale(r.baselineForestFractionBps) * 100)}% of the area is forested`);
   const why = parts.length ? parts.join("; ") : "discrepancies flagged for review";
-  if (g >= 4) return `Over-claim detected — ${why}.`;
-  return `Over-crediting concern — ${why}. Requires auditor review.`;
+  if (g >= 4) return `Over-claim detected - ${why}.`;
+  return `Over-crediting concern - ${why}. Requires auditor review.`;
 }
 
 function Hash({ label, value }: { label: string; value: string }) {
@@ -36,7 +36,7 @@ function Hash({ label, value }: { label: string; value: string }) {
     <div className="kv" style={{ margin: "0.3rem 0" }}>
       <dt>{label}</dt>
       <dd>
-        <code title={value}>{value.slice(0, 22)}…{value.slice(-6)}</code>{" "}
+        <code title={value}>{value.slice(0, 22)}...{value.slice(-6)}</code>{" "}
         <button
           className="ghost"
           style={{ padding: "1px 7px", fontSize: "0.7rem" }}
@@ -72,7 +72,7 @@ export function ReportView({ report }: { report: OnChainReport }) {
 
       <table className="table">
         <thead>
-          <tr><th>Metric — claimed vs. satellite</th><th>Value</th><th>Basis</th></tr>
+          <tr><th>Metric - claimed vs. satellite</th><th>Value</th><th>Basis</th></tr>
         </thead>
         <tbody>
           {rows.map(([label, value, assume]) => (
@@ -96,8 +96,8 @@ export function ReportView({ report }: { report: OnChainReport }) {
       </details>
 
       <p className="faint" style={{ marginTop: "0.9rem" }}>
-        Rows marked “additionality assumption” depend on a regional counterfactual that is contested in the
-        literature — they bound over-crediting, not additionality itself, and never force a rejection on their own.
+        Rows marked "additionality assumption" depend on a regional counterfactual that is contested in the
+        literature - they bound over-crediting, not additionality itself, and never force a rejection on their own.
       </p>
     </div>
   );

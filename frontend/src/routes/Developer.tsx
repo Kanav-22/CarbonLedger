@@ -34,9 +34,8 @@ export function Developer() {
   const log = (s: string) => setStatus((p) => [...p, s]);
 
   async function runOnChain(h: Hashes) {
-    // Make sure the wallet is actually on the Hardhat chain before signing.
     if (walletChainId !== CHAIN_ID) {
-      log(`Switching wallet to Hardhat Local (chain ${CHAIN_ID})…`);
+      log(`Switching wallet to Hardhat Local (chain ${CHAIN_ID})...`);
       try {
         await switchChainAsync({ chainId: CHAIN_ID });
       } catch (e: any) {
@@ -52,7 +51,7 @@ export function Developer() {
     })) as bigint;
     const projectId = nextId;
 
-    log(`Registering project on-chain (id ${projectId})…`);
+    log(`Registering project on-chain (id ${projectId})...`);
     let hash = await writeContractAsync({
       ...CONTRACTS.ProjectRegistry,
       functionName: "registerProject",
@@ -61,7 +60,7 @@ export function Developer() {
     });
     await publicClient!.waitForTransactionReceipt({ hash });
 
-    log("Anchoring evidence (PDD + boundary)…");
+    log("Anchoring evidence (PDD + boundary)...");
     hash = await writeContractAsync({
       ...CONTRACTS.EvidenceRegistry,
       functionName: "addEvidence",
@@ -77,7 +76,7 @@ export function Developer() {
     });
     await publicClient!.waitForTransactionReceipt({ hash });
 
-    log("Requesting verification (relayer runs the real AI pipeline)…");
+    log("Requesting verification (relayer runs the real AI pipeline)...");
     hash = await writeContractAsync({
       ...CONTRACTS.VerificationOracle,
       functionName: "requestVerification",
@@ -91,7 +90,7 @@ export function Developer() {
   async function verifyByRegistryId() {
     setStatus([]); setInfo(null); setBusy(true);
     try {
-      log(`Fetching the OFFICIAL document + boundary for ${registryRef}…`);
+      log(`Fetching the official document and boundary for ${registryRef}...`);
       const rec = await resolveProject(registryRef, providerA, providerB);
       setInfo({ source: "registry", trust: "authoritative" });
       await runOnChain({ registryRef, pddHash: rec.pdd_hash, polygonHash: rec.polygon_hash, bundleHash: rec.input_bundle_hash });
@@ -103,14 +102,14 @@ export function Developer() {
   async function verifyUploadedPdf(file: File) {
     setStatus([]); setInfo(null); setBusy(true);
     try {
-      log(`Reading "${file.name}"…`);
+      log(`Reading "${file.name}"...`);
       const b64 = await new Promise<string>((res, rej) => {
         const fr = new FileReader();
         fr.onload = () => res((fr.result as string).split(",")[1]);
         fr.onerror = rej;
         fr.readAsDataURL(file);
       });
-      log("Sending to the AI service: parsing PDF, extracting claims, resolving boundary…");
+      log("Sending to the AI service: parsing PDF, extracting claims, resolving boundary...");
       const polygon = polygonText.trim() ? JSON.parse(polygonText) : undefined;
       const ing = await ingestPdf(b64, {
         polygon_geojson: polygon,
@@ -168,16 +167,16 @@ export function Developer() {
 
       <div className="card">
         <h3>A. Verify by registry ID (authoritative)</h3>
-        <p className="muted">System fetches the official document + boundary; you cannot alter what is audited.</p>
+        <p className="muted">System fetches the official document and boundary; you cannot alter what is audited.</p>
         <label>Registry project ID <input value={registryRef} onChange={(e) => setRegistryRef(e.target.value)} /></label>
-        <button disabled={busy} onClick={verifyByRegistryId}>{busy ? "Running…" : "Verify by ID"}</button>
+        <button disabled={busy} onClick={verifyByRegistryId}>{busy ? "Running..." : "Verify by ID"}</button>
       </div>
 
       <div className="card">
         <h3>B. Upload any PDD (PDF)</h3>
         <p className="muted">
           Bring a real Project Design Document. The service parses it, extracts the claims, and
-          resolves a boundary. If the PDD has no coordinates, just enter the project's
+          resolves a boundary. If the PDD has no coordinates, enter the project's
           <strong> latitude, longitude and area</strong> below and the app builds the boundary for you.
         </p>
         <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
@@ -198,7 +197,7 @@ export function Developer() {
         />
         <div style={{ marginTop: "0.75rem" }}>
           <button disabled={busy || !pdfFile} onClick={() => pdfFile && verifyUploadedPdf(pdfFile)}>
-            {busy ? "Running…" : "Verify uploaded PDD"}
+            {busy ? "Running..." : "Verify uploaded PDD"}
           </button>
           {pdfFile && <span className="muted"> selected: {pdfFile.name}</span>}
         </div>
@@ -207,7 +206,7 @@ export function Developer() {
       {info && (
         <div className="card">
           <h3>Resolved inputs</h3>
-          {info.source && <p>Boundary source: <strong>{info.source}</strong> — trust: <strong>{info.trust}</strong></p>}
+          {info.source && <p>Boundary source: <strong>{info.source}</strong> - trust: <strong>{info.trust}</strong></p>}
           {info.note && <p className="muted">{info.note}</p>}
           {info.claims && (
             <details><summary>Extracted claims</summary>

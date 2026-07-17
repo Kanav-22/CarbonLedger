@@ -41,8 +41,8 @@ export function Public() {
       <div className="hero">
         <h1>Project explorer</h1>
         <p>
-          Every credit's provenance — the project's claims, the satellite-measured reality, and the
-          verdict — recorded immutably on-chain and open to anyone.
+          Every credit's provenance - the project's claims, the satellite-measured reality, and the
+          verdict - recorded immutably on-chain and open to anyone.
         </p>
       </div>
 
@@ -68,18 +68,18 @@ export function Public() {
             <div className="project-grid">
               <dl className="kv">
                 <dt>Developer</dt><dd><code>{p.developer}</code></dd>
-                <dt>PDD hash</dt><dd><code>{p.pddHash.slice(0, 24)}…</code></dd>
-                <dt>Boundary hash</dt><dd><code>{p.polygonHash.slice(0, 24)}…</code></dd>
+                <dt>PDD hash</dt><dd><code>{p.pddHash.slice(0, 24)}...</code></dd>
+                <dt>Boundary hash</dt><dd><code>{p.polygonHash.slice(0, 24)}...</code></dd>
                 <dt>Status</dt><dd>{STATUS_LABELS[Number(p.status)]}</dd>
               </dl>
               <figure style={{ margin: 0 }}>
                 {snap ? (
                   <img src={snap} alt="Sentinel-2 satellite view of the project area" className="snapshot" />
                 ) : (
-                  <div className="snapshot-ph">{snapLoading ? "Loading satellite view…" : "No satellite view"}</div>
+                  <div className="snapshot-ph">{snapLoading ? "Loading satellite view..." : "No satellite view"}</div>
                 )}
                 <figcaption className="faint" style={{ marginTop: "0.4rem", textAlign: "center" }}>
-                  Sentinel-2 · project boundary in red
+                  Sentinel-2 / project boundary in red
                 </figcaption>
               </figure>
             </div>

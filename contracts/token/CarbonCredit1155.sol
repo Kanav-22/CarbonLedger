@@ -18,7 +18,7 @@ import {DiscrepancyTypes} from "../libraries/DiscrepancyTypes.sol";
  *  - mint    : only the IssuanceGate, after a passing on-chain verification.
  *  - transfer: standard ERC-1155 (blocked while a token is frozen).
  *  - retire  : burn + permanent retirement record (the offset is "spent").
- *  - freeze  : MONITOR/REGULATOR action on a detected reversal — blocks further movement.
+ *  - freeze  : MONITOR/REGULATOR action on a detected reversal; blocks further movement.
  */
 contract CarbonCredit1155 is ERC1155URIStorage, ERC1155Supply, RoleAware, ReentrancyGuard {
     struct CreditMeta {

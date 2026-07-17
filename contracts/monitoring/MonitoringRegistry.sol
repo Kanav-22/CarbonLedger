@@ -8,7 +8,7 @@ import {CarbonCredit1155} from "../token/CarbonCredit1155.sol";
 
 /**
  * @title MonitoringRegistry
- * @notice Stage 6 — continuous monitoring & reversal handling. The relayer periodically re-runs
+ * @notice Stage 6 - continuous monitoring & reversal handling. The relayer periodically re-runs
  *         the satellite model and posts fresh observations here. When loss crosses a threshold,
  *         the affected credits are frozen (the offset can no longer be transferred or retired).
  *

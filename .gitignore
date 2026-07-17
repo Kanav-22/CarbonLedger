@@ -29,7 +29,7 @@ ml/service/_store.json
 ml/modality_a_vision/models/**
 datasets/eurosat/
 
-# Datasets (large blobs — keep pointers only)
+# Datasets (large blobs; keep pointers only)
 datasets/**/*.tif
 datasets/**/*.tiff
 datasets/**/*.zip
@@ -56,6 +56,12 @@ paper/*.synctex.gz
 Thumbs.db
 .idea/
 .vscode/
+.claude/
+.obsidian/
+*.canvas
+.pytest_cache/
+.agents/
+tmp/
 
 # zkML generated artifacts (keys/proofs/SRS)
 ml/zkml/*.key

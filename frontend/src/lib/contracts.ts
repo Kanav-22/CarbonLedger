@@ -34,7 +34,7 @@ export const ROLE_IDS = {
 } as const;
 
 export const SCALE = 10000;
-export const CHAIN_ID = 31337 as const; // local Hardhat — reads pinned here regardless of wallet network
+export const CHAIN_ID = 31337 as const; // local Hardhat; reads pinned here regardless of wallet network
 
 export const GRADE_LABELS = ["Pending", "A", "B", "C", "D", "Rejected"] as const;
 export const STATUS_LABELS = [

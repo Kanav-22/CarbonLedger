@@ -1,7 +1,7 @@
 {
   "name": "carbonledger",
   "version": "1.0.0",
-  "description": "Carbon Ledger — a physically-grounded carbon-credit claim-verification dApp: two-transformer (document NLP + satellite vision) reconciliation, on-chain interpretable discrepancy reports gating credit issuance, with full lifecycle tracking and reversal monitoring.",
+  "description": "Carbon Ledger - a physically grounded carbon-credit verification dApp: document extraction, satellite vision, transparent reconciliation, on-chain issuance gates, lifecycle tracking, and reversal monitoring.",
   "license": "MIT",
   "scripts": {
     "compile": "hardhat compile",
