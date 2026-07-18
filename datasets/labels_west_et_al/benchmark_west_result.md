@@ -26,6 +26,17 @@ over the matched controls, with per-project start years from the real-PDD extrac
 - accuracy 0.76, bootstrap [0.53, 0.94]
 - Spearman 0.70, bootstrap [0.31, 0.90]
 
+**Leave-one-out stability** (`benchmark_west --stats`; drop each of the 17 projects in turn):
+precision stays at **1.00 across all 17 folds** (no single project creates the perfect
+precision), recall ranges [0.73, 0.80], F1 [0.85, 0.89], accuracy [0.75, 0.81], Spearman
+[0.64, 0.80]. The most influential single drop moves F1 by at most 0.03 - no one project
+carries the result, which is the specific worry at n=17.
+
+**Ranking significance - permutation test** (`benchmark_west --stats`; shuffle the West severity
+labels B=10,000, two-sided): the Spearman 0.70 between our credit-inflation and West's
+over-crediting severity is **significant, p=0.0034**. The credit-inflation ordering is not an
+artefact of chance alignment at n=17.
+
 **No-ML rule baseline** (issued credits vs a trivial regional-rate counterfactual, zero
 transformers, threshold 2.0x): **P 1.00 / R 0.12 / F1 0.22** (TP 2, FP 0, FN 14, TN 1). The
 dumb rule catches 2/16 - a naive "assume the regional rate" counterfactual over-estimates

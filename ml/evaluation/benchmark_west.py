@@ -322,6 +322,37 @@ def confidence_intervals(rows: List[Row], B: int = 10_000, seed: int = 0) -> str
     return "\n".join(lines)
 
 
+def stability_and_significance(rows: List[Row], B: int = 10_000, seed: int = 0) -> str:
+    """Leave-one-out stability of every headline metric plus a permutation p-value for the
+    credit-inflation-vs-severity ranking. Answers 'does one project carry the result?' (n=17)
+    and 'is Spearman 0.70 better than chance?' — the two rigor items §2.2 / §2.4 of the plan."""
+    from ml.evaluation.bootstrap import leave_one_out, permutation_test_spearman
+
+    pred = [r.predicted_over for r in rows]
+    label = [r.label_over for r in rows]
+    infl = [r.credit_inflation_x for r in rows]
+    sev = [r.west_severity for r in rows]
+    tags = [f"{r.country}-{r.west_id}" for r in rows]
+
+    loo = leave_one_out(pred, label, infl, sev)
+    lines = [f"Leave-one-out stability (n={len(rows)} folds, drop each project in turn):"]
+    for k in ("precision", "recall", "f1", "accuracy", "spearman"):
+        d = loo[k]
+        wp = tags[int(d["worst_project"])]
+        lines.append(
+            f"  {k:9s} {d['point']:.2f}  range[{d['min']:.2f}, {d['max']:.2f}]  "
+            f"(most-influential drop: {wp} -> {d['worst_value']:.2f})"
+        )
+
+    perm = permutation_test_spearman(infl, sev, B=B, seed=seed)
+    lines.append("")
+    lines.append(
+        f"Ranking significance — permutation test (B={perm['B']}, two-sided): "
+        f"rho={perm['rho']:.2f}, p={perm['p_value']:.4f}"
+    )
+    return "\n".join(lines)
+
+
 def _build_cases(mode: str = "synth", use_baseline_rate: bool = True):
     """Build (claimed, observed, label_over) once (the expensive synthetic control runs here),
     so a threshold sweep can re-grade cheaply without recomputing counterfactuals."""
@@ -531,6 +562,12 @@ def main() -> None:
     if "--uncertainty" in sys.argv:
         print(uncertainty_report())
         return
+    if "--stats" in sys.argv:
+        rows_full, _ = evaluate(mode="synth", use_baseline_rate=True)
+        print(confidence_intervals(rows_full))
+        print()
+        print(stability_and_significance(rows_full))
+        return
     if "--sweep" in sys.argv:
         res = sensitivity_sweep()
         print("Threshold sensitivity — credit-inflation threshold (P/R/F1):")
@@ -560,6 +597,8 @@ def main() -> None:
     print("  " + _summary("full", m_full))
     print()
     print(confidence_intervals(rows_full))
+    print()
+    print(stability_and_significance(rows_full))
     print()
     print(to_markdown(rows_full, m_full))
 

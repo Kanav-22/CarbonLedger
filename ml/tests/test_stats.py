@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from ml.evaluation.bootstrap import bootstrap_metrics, wilson_interval, spearman
+from ml.evaluation.bootstrap import (
+    bootstrap_metrics, wilson_interval, spearman, leave_one_out, permutation_test_spearman,
+)
 from ml.evaluation.synth_control import _solve_weights, _rmse_ratio
 from ml.common.schemas import ClaimedFields, ObservedMetrics, Grade
 from ml.reconciliation.report import build_report
@@ -37,6 +39,31 @@ def test_bootstrap_point_estimates():
 def test_spearman_monotone():
     assert abs(spearman([1, 2, 3, 4], [1, 2, 3, 4]) - 1.0) < 1e-9
     assert abs(spearman([1, 2, 3, 4], [4, 3, 2, 1]) + 1.0) < 1e-9
+
+
+# --- Leave-one-out stability -------------------------------------------------------------
+
+def test_leave_one_out_brackets_point_and_names_worst():
+    pred = [True] * 12 + [False] * 5
+    label = [True] * 12 + [True] * 4 + [False]
+    loo = leave_one_out(pred, label, list(range(17)), list(range(17)))
+    for k in ("precision", "recall", "f1", "accuracy", "spearman"):
+        d = loo[k]
+        assert d["min"] - 1e-9 <= d["point"] <= d["max"] + 1e-9   # folds bracket the point
+        assert 0 <= d["worst_project"] < 17            # a valid dropped-row index
+    # dropping any of the 12 all-TP rows cannot introduce a false positive -> precision stays 1
+    assert loo["precision"]["min"] == 1.0
+
+
+# --- Permutation test for the ranking ----------------------------------------------------
+
+def test_permutation_test_detects_and_rejects_signal():
+    # Perfect monotone relationship -> small p; the permutation null rarely beats rho=1.
+    strong = permutation_test_spearman(list(range(20)), list(range(20)), B=2000, seed=0)
+    assert abs(strong["rho"] - 1.0) < 1e-9 and strong["p_value"] < 0.01
+    # Deterministic given seed, and p is bounded away from 0 by the (B+1) correction.
+    again = permutation_test_spearman(list(range(20)), list(range(20)), B=2000, seed=0)
+    assert again["p_value"] == strong["p_value"] >= 1 / (2000 + 1)
 
 
 # --- Synthetic-control helpers -----------------------------------------------------------

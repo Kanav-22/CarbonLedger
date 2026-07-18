@@ -167,3 +167,71 @@ def format_ci(m: Dict[str, float], pct: bool = False) -> str:
     scale = 100.0 if pct else 1.0
     suffix = "%" if pct else ""
     return f"{m['point'] * scale:.2f}{suffix} [{m['lo'] * scale:.2f}, {m['hi'] * scale:.2f}]"
+
+
+# --------------------------------------------------------------------------------------
+# Leave-one-out stability (jackknife over the n project rows)
+# --------------------------------------------------------------------------------------
+
+def leave_one_out(
+    pred: Sequence[bool],
+    label: Sequence[bool],
+    infl: Sequence[float],
+    severity: Sequence[float],
+) -> Dict[str, Dict[str, float]]:
+    """Recompute every headline metric with each project dropped in turn.
+
+    At n=17 the worry is that one project carries the result; this shows the full range of
+    each metric across the n leave-one-out folds. Returns, per metric,
+    {point, min, max, worst_project} where worst_project is the dropped index whose removal
+    moves the metric furthest from the full-sample point estimate.
+    """
+    n = len(pred)
+    point = _prf(pred, label)
+    point["spearman"] = spearman(infl, severity)
+
+    folds: Dict[str, List[float]] = {k: [] for k in ("precision", "recall", "f1", "accuracy", "spearman")}
+    for drop in range(n):
+        keep = [i for i in range(n) if i != drop]
+        bp = [pred[i] for i in keep]
+        by = [label[i] for i in keep]
+        m = _prf(bp, by)
+        for k in ("precision", "recall", "f1", "accuracy"):
+            folds[k].append(m[k])
+        folds["spearman"].append(spearman([infl[i] for i in keep], [severity[i] for i in keep]))
+
+    out: Dict[str, Dict[str, float]] = {}
+    for k, vals in folds.items():
+        worst_idx = max(range(n), key=lambda i: abs(vals[i] - point[k]))
+        out[k] = {"point": point[k], "min": min(vals), "max": max(vals),
+                  "worst_project": worst_idx, "worst_value": vals[worst_idx]}
+    return out
+
+
+# --------------------------------------------------------------------------------------
+# Permutation test for the ranking correlation (Spearman)
+# --------------------------------------------------------------------------------------
+
+def permutation_test_spearman(
+    infl: Sequence[float],
+    severity: Sequence[float],
+    B: int = 10_000,
+    seed: int = 0,
+) -> Dict[str, float]:
+    """Two-sided permutation p-value for Spearman(credit_inflation, West severity).
+
+    Shuffles the severity labels B times and counts how often |rho_perm| >= |rho_obs|. At
+    n=17 the analytic t-approximation is unreliable, so we test the null 'the ranking is no
+    better than chance' directly. Deterministic given seed. Uses the (B+1) small-sample
+    correction so p is never exactly 0.
+    """
+    rho_obs = spearman(infl, severity)
+    rng = random.Random(seed)
+    perm = list(severity)
+    count = 0
+    for _ in range(B):
+        rng.shuffle(perm)
+        if abs(spearman(infl, perm)) >= abs(rho_obs) - 1e-12:
+            count += 1
+    p = (count + 1) / (B + 1)
+    return {"rho": rho_obs, "p_value": p, "B": B, "count_ge": count}
