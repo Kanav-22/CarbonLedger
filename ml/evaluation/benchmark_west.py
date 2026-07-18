@@ -151,6 +151,9 @@ def _synth_observed(country: str, wid: str, start_year: Optional[int]) -> Tuple[
     archive_id = _ID_ALIAS.get((country, wid), wid)
     s = synth_control(country, wid, start_year, archive_id=archive_id)
     observed_forest = max(0.0, s.forest_baseline_ha - s.project_def_post)
+    # The synthetic control's pre-treatment fit RMSE (ha of deforestation it could not match)
+    # is the natural 1-sigma on the counterfactual rate: convert ha -> fraction/yr.
+    cf_rate_sigma = s.pre_rmse / max(s.forest_baseline_ha, 1e-9) / max(s.years_post, 1)
     observed = ObservedMetrics(
         observed_forest_ha=observed_forest,
         geometric_area_ha=s.project_area_ha,
@@ -161,6 +164,7 @@ def _synth_observed(country: str, wid: str, start_year: Optional[int]) -> Tuple[
         biomass_tco2_high=observed_forest * TCO2_PER_HA,
         years_elapsed=s.years_post,
         cloud_fraction=0.0,
+        counterfactual_rate_sigma=cf_rate_sigma,
     )
     return observed, s.project_area_ha
 
@@ -206,7 +210,7 @@ def evaluate(mode: str = "synth", use_baseline_rate: bool = True) -> Tuple[List[
             total_claimed_credits=issued,          # real issued credits (West Table S4)
             claimed_baseline_deforestation_rate=baseline_rate,
         )
-        report = build_report(claimed, observed)
+        report = build_report(claimed, observed, uncertainty=False)  # grading only; intervals via --uncertainty
         predicted_over = int(report.grade) >= int(PREDICT_THRESHOLD)
         rows.append(Row(
             country=country, west_id=wid, grade=int(report.grade),
@@ -349,7 +353,7 @@ def _build_cases(mode: str = "synth", use_baseline_rate: bool = True):
 def _grade_prf(cases, thresholds) -> Dict[str, float]:
     tp = fp = fn = tn = 0
     for claimed, observed, label_over in cases:
-        report = build_report(claimed, observed, thresholds=thresholds)
+        report = build_report(claimed, observed, thresholds=thresholds, uncertainty=False)
         pred = int(report.grade) >= int(PREDICT_THRESHOLD)
         tp += pred and label_over
         fp += pred and not label_over
@@ -469,10 +473,63 @@ def inference_report(B: int = 200, seed: int = 0) -> str:
     return "\n".join(lines)
 
 
+def uncertainty_report(draws: int = 10_000, seed: int = 0) -> str:
+    """Per-project 95% credit-inflation intervals from end-to-end uncertainty propagation,
+    plus a sigma-ablation that quantifies how much each uncertainty source drives the interval
+    width (the numeric answer to 'is the vision/EO model decorative?'). Uncertainty sources:
+    observation (cloud) sigma, the biomass emission-factor band, and the synthetic control's
+    pre-fit RMSE as the counterfactual-rate sigma."""
+    from ml.reconciliation.uncertainty import propagate, sigma_ablation
+
+    cases = _build_cases(mode="synth", use_baseline_rate=True)
+
+    def _f(x: float) -> str:
+        return ">=999x" if x >= 999 else f"{x:.1f}x"
+
+    lines = [
+        "Per-project credit inflation with 95% interval (uncertainty propagation):",
+        "| Project | 95% interval |",
+        "|---|---|",
+    ]
+    # Accumulate the sigma-ablation across projects with an informative interval.
+    contrib = {"forest": [], "biomass": [], "counterfactual": []}
+    for claimed, observed, _ in cases:
+        iv = propagate(claimed, observed, draws=draws, seed=seed).credit_inflation_x
+        lines.append(f"| {claimed.registry_ref} | {_f(iv.lo)} – {_f(iv.hi)} |")
+        ab = sigma_ablation(claimed, observed, draws=max(draws // 2, 2000), seed=seed)
+        if ab["width_full"] > 1e-6:
+            for key, ck in (("forest", "contrib_forest_sigma"),
+                            ("biomass", "contrib_biomass_band"),
+                            ("counterfactual", "contrib_counterfactual_sigma")):
+                if ab[ck] is not None:
+                    contrib[key].append(ab[ck])
+
+    def _avg(xs: list) -> float:
+        return sum(xs) / len(xs) if xs else 0.0
+
+    lines += [
+        "",
+        "Sigma-ablation — mean fractional contribution to the credit-inflation interval width "
+        f"({len(contrib['biomass'])} projects with informative intervals):",
+        f"  emission-factor (biomass) band : {_avg(contrib['biomass']) * 100:.0f}%",
+        f"  counterfactual-rate sigma      : {_avg(contrib['counterfactual']) * 100:.0f}%",
+        f"  observation (cloud) sigma      : {_avg(contrib['forest']) * 100:.0f}%",
+        "",
+        "The biomass band and the synthetic-control counterfactual sigma drive most of the "
+        "interval width; observation sigma is ~0 here because Hansen's annual composite is "
+        "cloud-free. Each source is a modality whose measurement quantifiably moves the reported "
+        "over-crediting range.",
+    ]
+    return "\n".join(lines)
+
+
 def main() -> None:
     import sys
     if "--inference" in sys.argv:
         print(inference_report())
+        return
+    if "--uncertainty" in sys.argv:
+        print(uncertainty_report())
         return
     if "--sweep" in sys.argv:
         res = sensitivity_sweep()

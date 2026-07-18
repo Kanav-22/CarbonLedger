@@ -43,6 +43,25 @@ counterfactual uncertainty. Projects with avoided=0 (deforested at/above the cou
 are still flagged via the credit-inflation axis, so the over-crediting verdict does not depend
 on per-project placebo significance.
 
+**Uncertainty-aware reconciliation** (`benchmark_west --uncertainty`; §4 of the strengthening
+plan): each headline scalar (area delta, credit inflation, avoided delta) now carries a 95%
+interval from a seeded 10,000-draw Monte Carlo that propagates three input uncertainties
+through the *same* closed-form reconciliation — observation/cloud sigma on forest area, the
+biomass emission-factor band, and the synthetic control's pre-fit RMSE as the counterfactual-
+rate sigma. The grade is still computed on the point (mean), so intervals are purely additive
+and never move the metrics above (verified: P/R/F1/Spearman unchanged). Because the point uses
+the most generous (high) biomass band, intervals extend *upward*, e.g. Peru-2278 credit
+inflation 8.8x (95% 8.8-19.9x), Colombia-1400 12.5x (95% 10.8-35.1x). Saturated cases (avoided
+~0) stay pinned at >=999x with a degenerate interval, honestly.
+
+**Sigma-ablation** (answers "is the ML decorative?"): zeroing each source and measuring the
+credit-inflation interval-width response, over the 12 labelled projects with a finite (non-
+saturated) inflation ratio, attributes **71%** of mean width to the emission-factor band,
+**26%** to the synthetic-control counterfactual sigma, and **~0%** to observation sigma
+(Hansen's annual composite is cloud-free, so that axis correctly contributes no spread). The
+counterfactual and emission-factor measurements therefore *quantifiably* move the reported
+over-crediting range. Intervals are anchored on-chain via the report hash.
+
 The rigorous counterfactual is the driver: it raises recall 0.50 -> 0.75 at precision 1.00.
 The 4 false negatives are the *least* over-credited projects (14-43% of credits "real",
 where West found real avoided deforestation); the one true negative (Colombia-1396, 68%

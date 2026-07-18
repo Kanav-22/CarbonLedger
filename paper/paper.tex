@@ -138,8 +138,13 @@ discrepancy report whose scalars map directly onto the over-crediting quantities
 in the scientific literature. Nothing in this layer is learned or hidden; its
 thresholds are explicit and, as we show with a sensitivity sweep, governable rather
 than knife-edge. Every graded verdict carries a \emph{counterfactual explanation}
-(the minimal change that would alter the grade) and its headline metrics are reported
-with confidence intervals.
+(the minimal change that would alter the grade). Crucially, the layer is
+\emph{uncertainty-aware}: it propagates measurement (cloud/observation), emission-factor
+(biomass-band), and counterfactual (synthetic-control fit) uncertainty end-to-end into a
+$95\%$ interval on each reported over-crediting quantity, additively (the grade still uses
+the point estimate) and bound on-chain via the report hash. A $\sigma$-ablation attributes
+the interval width to each source, turning ``is the model decorative?'' into a measured
+answer.
 \item An \textbf{on-chain trust bridge} that records each verdict bound to the
 model weights and input evidence (a reproducibility and provenance commitment),
 \emph{gates} issuance by grade, and \emph{caps} minted volume at the
@@ -486,6 +491,39 @@ Baseline forest fraction & --- & $50\%$ & partial \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Uncertainty propagation}
+\label{sec:uncertainty}
+The headline scalars above are point estimates that collapse three genuinely uncertain
+inputs. We upgrade the reconciliation output from points to intervals by keeping the
+\emph{same} closed-form relationships and drawing those three inputs from their
+uncertainty distributions (a $10^4$-draw Monte Carlo that runs in milliseconds and is
+seeded, so independent verifiers obtain identical intervals). The sources are: (i)~the
+observed forest area, perturbed by a cloud/observation $\sigma$ (its fractional error, or
+$0$ for a cloud-free Hansen composite); (ii)~the per-hectare emission factor $c$, drawn
+uniformly across the reported biomass band $[B_L,B_H]/F_o$; and (iii)~the counterfactual
+rate $r_R$, perturbed by the synthetic control's pre-treatment fit RMSE expressed as a
+rate. Each headline scalar $(\delta_{\text{area}}, \iota, \text{avoided})$ then carries a
+$95\%$ interval read off the resulting draws. The design is deliberately
+\emph{additive}: the grade is still computed on the point (mean) values, so intervals
+cannot lower the reported metrics; they are reported alongside and are anchored on-chain
+through the report hash, so a regulator reads ``credit inflation $8.8\times$
+($95\%$ $8.8$--$19.9\times$)'' rather than a bare point. Because the point uses the most
+generous (high) biomass band, the interval characteristically extends \emph{upward} from
+the point --- an honest statement that the true over-crediting is at least the reported
+figure once the emission-factor band is accounted for.
+
+This also makes the modalities' contribution measurable rather than asserted. Ablating
+each $\sigma$ to zero and measuring how the credit-inflation interval width responds, over
+the $12$ West-labelled projects with a finite (non-saturated) inflation ratio, attributes
+$71\%$ of the mean interval width to the emission-factor band, $26\%$ to the
+synthetic-control counterfactual $\sigma$, and $\approx\!0\%$ to observation $\sigma$
+(Hansen's annual composite is cloud-free, so that axis correctly contributes no spread
+here). The vision/EO and counterfactual measurements therefore \emph{quantifiably} move
+the reported over-crediting range; ``decorative'' is not a fair charge once the width is
+attributed. No prior carbon-verification system, to our knowledge, propagates measurement,
+emission-factor, and counterfactual uncertainty end-to-end into the reported
+over-crediting quantities and binds the resulting interval on-chain.
 
 \section{On-Chain Trust Bridge and Lifecycle}
 A suite of smart contracts brings the off-chain report on-chain

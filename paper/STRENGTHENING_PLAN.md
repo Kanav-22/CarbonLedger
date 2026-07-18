@@ -105,7 +105,22 @@ boundaries."
 
 ---
 
-## 4. Additive novelty: uncertainty-aware reconciliation  (answers A3, A4)
+## 4. Additive novelty: uncertainty-aware reconciliation  (answers A3, A4)  — ✅ DONE (2026-07-18)
+
+**Implemented.** `ml/reconciliation/uncertainty.py` (stdlib-only seeded 10k-draw Monte Carlo)
+propagates the three sources below into 95% intervals on area delta / credit inflation /
+avoided delta; `build_report(..., uncertainty=True)` attaches them additively (grade still on
+the mean). Schemas extended (`ObservedMetrics.forest_obs_sigma_frac` +
+`counterfactual_rate_sigma`; `FieldDiscrepancy.delta_lo/hi`; report-level lo/hi). Markdown gains
+a "95% range" column. `benchmark_west --uncertainty` prints per-project intervals + a
+sigma-ablation: **biomass band 71% / counterfactual sigma 26% / cloud sigma ~0%** of interval
+width. Intervals ride in the report dict, so they are anchored on-chain via `reportHash`.
+Paper §Uncertainty propagation + contribution bullet updated; builds clean (12pp, 0 undefined).
+Tests: `test_reconciliation.py` (intervals bracket point, sigma-ablation, determinism). Headline
+P/R/F1/Spearman verified unchanged. Deferred (scoped follow-up): dedicated int256 interval
+fields in the on-chain struct for interval *enforcement* (today the interval is anchored, not
+enforced) — touches the digest + relayer + 12 files, left out to keep the green contract suite
+stable.
 
 This is the journal-level novelty that *does not* pivot the design. It upgrades the
 reconciliation layer from point estimates to interval estimates, using three uncertainty

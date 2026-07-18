@@ -52,6 +52,13 @@ class ObservedMetrics:
     biomass_tco2_high: float
     years_elapsed: int
     cloud_fraction: float = 0.0  # 0..1
+    # --- Uncertainty sources for interval propagation (all optional, default => no spread) ---
+    # 1-sigma fractional error on the observed forest area. If None it is derived from
+    # cloud_fraction (a cloud-free Hansen composite => 0 => the area axis contributes no spread).
+    forest_obs_sigma_frac: Optional[float] = None
+    # 1-sigma absolute error (fraction/yr) on the counterfactual deforestation rate, e.g. the
+    # synthetic control's pre-treatment RMSE expressed as a rate. 0 => a point counterfactual.
+    counterfactual_rate_sigma: float = 0.0
 
 
 @dataclass
@@ -67,6 +74,9 @@ class FieldDiscrepancy:
     confidence: float
     explanation: str
     assumption: bool = False  # True => depends on a contested assumption (e.g. additionality)
+    # Optional 95% interval on `delta` from end-to-end uncertainty propagation (None => point only).
+    delta_lo: Optional[float] = None
+    delta_hi: Optional[float] = None
 
 
 @dataclass
@@ -84,6 +94,15 @@ class DiscrepancyReport:
     avoided_delta: float
     baseline_forest_fraction: float
     confidence: float
+    # Optional 95% intervals on the headline scalars (end-to-end uncertainty propagation).
+    # The grade is still computed on the point (mean) values; these are reported alongside so a
+    # single threshold is not the whole story, and are anchored on-chain via the report hash.
+    area_delta_lo: Optional[float] = None
+    area_delta_hi: Optional[float] = None
+    credit_inflation_lo: Optional[float] = None
+    credit_inflation_hi: Optional[float] = None
+    avoided_delta_lo: Optional[float] = None
+    avoided_delta_hi: Optional[float] = None
 
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
