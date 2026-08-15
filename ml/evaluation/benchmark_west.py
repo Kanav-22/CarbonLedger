@@ -169,6 +169,72 @@ def _synth_observed(country: str, wid: str, start_year: Optional[int]) -> Tuple[
     return observed, s.project_area_ha
 
 
+# §3 independent-observation cross-check: our own GEE/Hansen pull over West's boundaries.
+# Cached to a committed JSON so the agreement result is reproducible offline after one live run.
+GEE_CACHE = os.path.join(_ROOT, "datasets", "labels_west_et_al", "gee_observed.json")
+
+
+def _load_gee_cache() -> Dict[str, dict]:
+    if os.path.isfile(GEE_CACHE):
+        return json.load(open(GEE_CACHE, encoding="utf-8"))
+    return {}
+
+
+def _save_gee_cache(cache: Dict[str, dict]) -> None:
+    json.dump(cache, open(GEE_CACHE, "w", encoding="utf-8"), indent=2, sort_keys=True)
+
+
+def _gee_observed(country: str, wid: str, start_year: Optional[int],
+                  cache: Optional[Dict[str, dict]] = None,
+                  refresh: bool = False) -> Tuple[ObservedMetrics, float]:
+    """ObservedMetrics from OUR OWN Modality-A GEE/Hansen pull over West's project boundary
+    (independent observation over the same polygon). Cached to GEE_CACHE for offline reuse.
+
+    The counterfactual here is our own 20 km buffer reference rate — so this path is fully
+    independent of West's data pipeline except for the boundary and the labels."""
+    key = f"{country}-{wid}"
+    cache = _load_gee_cache() if cache is None else cache
+    if not refresh and key in cache:
+        d = dict(cache[key])
+        area = d.pop("_area_ha", d.get("geometric_area_ha", 0.0))
+        d.pop("_baseline_year", None)
+        return ObservedMetrics(**d), area
+
+    from ml.evaluation.west_boundaries import project_polygon
+    from ml.modality_a_vision.infer.observe import _observe_gee
+
+    baseline = int(start_year) if start_year and start_year > 2000 else 2010
+    gj = project_polygon(country, wid)
+    obs = _observe_gee(gj, baseline)
+    rec = dict(obs.__dict__)
+    rec["_area_ha"] = obs.geometric_area_ha
+    rec["_baseline_year"] = baseline
+    cache[key] = rec
+    _save_gee_cache(cache)
+    return obs, obs.geometric_area_ha
+
+
+def refresh_gee_cache(force: bool = False) -> Dict[str, dict]:
+    """Pull all 17 West boundaries through the live GEE Modality-A path and cache them.
+    Run once (needs Earth Engine auth). ~20 s/project. Idempotent unless force=True."""
+    from ml.evaluation.west_boundaries import extract_shapefiles
+    extract_shapefiles()
+    pdd = _load_pdd_claims()
+    cache = {} if force else _load_gee_cache()
+    for g in _load_ground_truth():
+        country, wid = g["country"], g["west_id"]
+        key = f"{country}-{wid}"
+        if not force and key in cache:
+            continue
+        start_year = pdd.get((country, wid), {}).get("crediting_period_start") or None
+        try:
+            _gee_observed(country, wid, start_year, cache=cache, refresh=True)
+            print(f"  pulled {key}", flush=True)
+        except Exception as e:  # one bad polygon must not lose the rest of the run
+            print(f"  FAILED {key}: {type(e).__name__}: {str(e)[:120]}", flush=True)
+    return cache
+
+
 def _load_ground_truth() -> List[dict]:
     with open(GT_CSV, newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -181,10 +247,14 @@ def _load_pdd_claims() -> Dict[Tuple[str, str], dict]:
     return {(c["country"], c["west_id"]): c for c in data}
 
 
-def evaluate(mode: str = "synth", use_baseline_rate: bool = True) -> Tuple[List[Row], Dict[str, float]]:
+def evaluate(mode: str = "synth", use_baseline_rate: bool = True,
+             observed_source: str = "archive") -> Tuple[List[Row], Dict[str, float]]:
     """mode='synth' uses the per-project synthetic control; mode='matched' the control mean.
     use_baseline_rate toggles the PDD-extracted threat-overstatement signal (held off to
-    isolate the counterfactual in the ablation)."""
+    isolate the counterfactual in the ablation).
+    observed_source='archive' derives the observable axis from West's replication CSVs;
+    'gee' derives it from our OWN Hansen pull over West's boundary (independent observation,
+    with our own buffer counterfactual) — the §3 cross-check."""
     pdd = _load_pdd_claims()
     rows: List[Row] = []
     for g in _load_ground_truth():
@@ -194,7 +264,9 @@ def evaluate(mode: str = "synth", use_baseline_rate: bool = True) -> Tuple[List[
         claim = pdd.get((country, wid), {})
         start_year = claim.get("crediting_period_start") or None
         baseline_rate = claim.get("claimed_baseline_deforestation_rate") if use_baseline_rate else None
-        if mode == "synth":
+        if observed_source == "gee":
+            observed, area = _gee_observed(country, wid, start_year)  # our own observation
+        elif mode == "synth":
             try:
                 observed, area = _synth_observed(country, wid, start_year)
             except Exception:
@@ -554,8 +626,122 @@ def uncertainty_report(draws: int = 10_000, seed: int = 0) -> str:
     return "\n".join(lines)
 
 
+def _pearson(xs: List[float], ys: List[float]) -> float:
+    n = len(xs)
+    if n < 2:
+        return 0.0
+    mx, my = sum(xs) / n, sum(ys) / n
+    cov = sum((xs[i] - mx) * (ys[i] - my) for i in range(n))
+    vx = sum((x - mx) ** 2 for x in xs) ** 0.5
+    vy = sum((y - my) ** 2 for y in ys) ** 0.5
+    return cov / (vx * vy) if vx and vy else 0.0
+
+
+def agreement_analysis(out_png: str = None) -> str:
+    """§3 independent-observation cross-check. For the same 17 boundaries, compare the observable
+    axis derived from West's replication CSVs against our OWN Hansen/GEE pull, and report the
+    correlation + mean absolute deviation. If they agree, the observable result does not depend on
+    West's private data pipeline — a direct rebuttal to the circularity critique (A1).
+
+    Honesty guard: the boundaries are still West's shapefiles; only the observation over them is
+    independent. Requires a populated GEE cache (`benchmark_west --refresh-gee`)."""
+    cache = _load_gee_cache()
+    if not cache:
+        return ("No GEE cache found. Run `python -m ml.evaluation.benchmark_west --refresh-gee` "
+                "once (needs Earth Engine auth) to populate datasets/labels_west_et_al/gee_observed.json.")
+
+    pdd = _load_pdd_claims()
+    # metric key -> (West archive value, our GEE value) lists, aligned across projects
+    series = {"project area (ha)": ([], []), "baseline forest (ha)": ([], []),
+              "forest loss (ha)": ([], [])}
+    labels: List[str] = []
+    rows_md = ["| Project | Area West/GEE | Baseline-forest West/GEE | Loss West/GEE |",
+               "|---|---|---|---|"]
+    for g in _load_ground_truth():
+        country, wid = g["country"], g["west_id"]
+        key = f"{country}-{wid}"
+        if key not in cache:
+            continue
+        try:
+            arc, _ = _archive_observed(country, wid)
+        except Exception:
+            continue
+        start_year = pdd.get((country, wid), {}).get("crediting_period_start") or None
+        gee, _ = _gee_observed(country, wid, start_year, cache=cache)
+        series["project area (ha)"][0].append(arc.geometric_area_ha)
+        series["project area (ha)"][1].append(gee.geometric_area_ha)
+        series["baseline forest (ha)"][0].append(arc.forest_at_baseline_ha)
+        series["baseline forest (ha)"][1].append(gee.forest_at_baseline_ha)
+        series["forest loss (ha)"][0].append(arc.deforestation_ha_since_baseline)
+        series["forest loss (ha)"][1].append(gee.deforestation_ha_since_baseline)
+        labels.append(key)
+        rows_md.append(
+            f"| {key} | {arc.geometric_area_ha:,.0f} / {gee.geometric_area_ha:,.0f} "
+            f"| {arc.forest_at_baseline_ha:,.0f} / {gee.forest_at_baseline_ha:,.0f} "
+            f"| {arc.deforestation_ha_since_baseline:,.0f} / {gee.deforestation_ha_since_baseline:,.0f} |"
+        )
+
+    lines = [f"§3 independent-observation agreement (n={len(labels)}; West archive vs our Hansen pull "
+             "over the same boundaries):"]
+    for name, (xw, yg) in series.items():
+        if len(xw) < 2:
+            continue
+        r = _pearson(xw, yg)
+        # log-space r too (areas span orders of magnitude), and MAD as a fraction of the West mean
+        import math
+        lx = [math.log10(max(v, 1.0)) for v in xw]
+        ly = [math.log10(max(v, 1.0)) for v in yg]
+        r_log = _pearson(lx, ly)
+        mad = sum(abs(a - b) for a, b in zip(xw, yg)) / len(xw)
+        mean_w = sum(xw) / len(xw)
+        lines.append(f"  {name:22s} Pearson r={r:.2f} (log10 r={r_log:.2f}), "
+                     f"MAD={mad:,.0f} ha ({mad / max(mean_w, 1) * 100:.0f}% of West mean)")
+    lines += ["", *rows_md]
+
+    if out_png is None:
+        out_png = os.path.join(_ROOT, "paper", "figures", "independent_obs_agreement.png")
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig, ax = plt.subplots(1, 3, figsize=(11, 3.6))
+        for a, (name, (xw, yg)) in zip(ax, series.items()):
+            a.scatter(xw, yg, s=28, alpha=0.8, edgecolor="k", linewidth=0.4)
+            lim = max(max(xw, default=1), max(yg, default=1)) * 1.1
+            a.plot([0, lim], [0, lim], "grey", ls="--", lw=1, label="1:1")
+            a.set_xscale("log"); a.set_yscale("log")
+            a.set_xlabel(f"West archive — {name}")
+            a.set_ylabel(f"our Hansen pull — {name}")
+            a.set_title(f"r={_pearson(xw, yg):.2f}", fontsize=9)
+            a.grid(alpha=0.3, which="both"); a.legend(fontsize=8)
+        fig.tight_layout()
+        fig.savefig(out_png, dpi=150)
+        plt.close(fig)
+        lines.append(f"\nfigure: {out_png}")
+    except Exception as e:
+        lines.append(f"\n[agreement] figure skipped: {e}")
+    return "\n".join(lines)
+
+
 def main() -> None:
     import sys
+    if "--refresh-gee" in sys.argv:
+        print("Pulling all 17 West boundaries through the live GEE Modality-A path...")
+        refresh_gee_cache(force="--force" in sys.argv)
+        print(f"cache written to {GEE_CACHE}")
+        return
+    if "--agreement" in sys.argv:
+        print(agreement_analysis())
+        return
+    if "--observed-source" in sys.argv:
+        i = sys.argv.index("--observed-source")
+        src = sys.argv[i + 1] if i + 1 < len(sys.argv) else "gee"
+        rows, m = evaluate(mode="synth", use_baseline_rate=True, observed_source=src)
+        print(f"# West benchmark — observed source: {src}\n")
+        print(_summary(src, m))
+        print()
+        print(to_markdown(rows, m))
+        return
     if "--inference" in sys.argv:
         print(inference_report())
         return

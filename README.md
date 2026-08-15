@@ -38,6 +38,29 @@ The system is intentionally scoped to directly observable nature-based evidence:
 | Evaluation | West et al. REDD+ benchmark, statistical intervals, threshold sensitivity, figures | [`datasets/labels_west_et_al/`](datasets/labels_west_et_al/), [`paper/figures/`](paper/figures/) |
 | Paper | IEEE-style research write-up and figure provenance | [`paper/`](paper/) |
 
+## The dApp, Running
+
+These are captured from a live local stack — Hardhat node, deployed contracts, the FastAPI
+verification service, the relayer, and the Vite dApp. The values on screen were read back
+out of contract storage, not mocked up.
+
+| A project whose claims hold up | A project caught over-crediting |
+|---|---|
+| ![Explorer, Grade A](docs/screenshots/01-explorer-verified-project.png) | ![Explorer, Rejected](docs/screenshots/02-explorer-rejected-overcredited.png) |
+| Grade **A** — claimed area matches observed forest, credits within 1.05× of satellite support. | Grade **Rejected** — claimed area off by **54%** (directly observed), credits **999×** the supported level. |
+
+The **Basis** column is the honesty mechanism: rows marked *directly observed* come from
+satellite measurement, rows marked *additionality assumption* depend on a contested
+counterfactual and are never allowed to force a rejection on their own.
+
+| Regulator | Developer | Auditor |
+|---|---|---|
+| ![Regulator](docs/screenshots/03-regulator-console.png) | ![Developer](docs/screenshots/04-developer-submit-and-verify.png) | ![Auditor](docs/screenshots/06-auditor-cosign.png) |
+| Onboards roles, sets grade policy, previews and triggers capped issuance. | Submits a **registry ID only** — never their own evidence. | Co-signs grade **C** borderline cases; cannot override D/Rejected. |
+
+**Full role-by-role walkthrough, with the numbers and the reasoning behind each verdict:
+[`docs/walkthrough.md`](docs/walkthrough.md).**
+
 ## System Figures
 
 | Satellite reality | Vision model evidence | Benchmark pressure |

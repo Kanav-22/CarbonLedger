@@ -10,6 +10,9 @@ ollama>=0.6             # local Qwen2.5 extraction (free tier). Also: `ollama pu
 # Modality A (satellite vision) — ACTIVE:
 earthengine-api>=1.0    # Hansen forest-change + Sentinel-2 tiles + geometry.
                         # Run: `earthengine authenticate` then `earthengine set_project <id>` (or EE_PROJECT env).
+pyshp>=2.3              # read West's project-boundary shapefiles (§3 independent-observation cross-check)
+pyproj>=3.6             # reproject those boundaries (equal-area -> WGS84) for the GEE pull
+py7zr>=0.21             # extract the archive's Shapefiles.7z / Main datasets.7z
 torch>=2.3              # vision transformer (provider="vit")
 torchvision>=0.18       # EuroSAT dataset loader for fine-tuning
 transformers>=4.44      # DeiT/ViT image classifier
